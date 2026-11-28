@@ -565,6 +565,19 @@
 	header Cache-Control "no-cache"
 }
 
+# jobs — the Cloudflare tunnel for jobs.chiq.me points at :6660. A single static
+# page (ad-free clone of briansjobsearch.com) in ~/c/ai-job-search/jobs-site.
+# The rest of that repo is private, so serve only index.html.
+:6660 {
+	encode zstd gzip
+	root * /Users/grillermo/c/ai-job-search/jobs-site
+	@private not path / /index.html
+	respond @private 404
+	header Cache-Control "no-cache"
+	header X-Content-Type-Options nosniff
+	file_server
+}
+
 # directory — every route in routes.yml with its port, as links; LAN only, at
 # http://192.168.1.1:81. No tunnel route points here, and anyone not on the
 # home LAN (or this box itself, for ./reload's check) gets a 403. The Go app
