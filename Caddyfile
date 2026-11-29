@@ -565,21 +565,15 @@
 	header Cache-Control "no-cache"
 }
 
-# jobs — the Cloudflare tunnel for jobs.chiq.me points at :6660. A static page
-# (ad-free clone of briansjobsearch.com) in ~/c/ai-job-search/jobs-site, plus
-# its search-history API (jobs-site/server.py, ./serve, loopback :6661) under
-# /api/*. The rest of that repo is private, so serve only index.html.
+# jobs — the Cloudflare tunnel for jobs.chiq.me points at :6660. A page
+# (ad-free clone of briansjobsearch.com) in ~/c/ai-job-search/jobs-site and its
+# search-history API, both served by jobs-site/server.py (./serve, loopback
+# :6661) behind a password (JOBS_SITE_PASSWORD in jobs-site/.env, one-year
+# cookie). The server only answers /, /index.html, /login, /api/* and /health;
+# the rest of that repo is private and never served.
 :6660 {
 	encode zstd gzip
-	handle /api/* {
-		reverse_proxy localhost:6661
-	}
-	root * /Users/grillermo/c/ai-job-search/jobs-site
-	@private not path / /index.html /api/*
-	respond @private 404
-	header Cache-Control "no-cache"
-	header X-Content-Type-Options nosniff
-	file_server
+	reverse_proxy localhost:6661
 }
 
 # directory — every route in routes.yml with its port, as links; LAN only, at
