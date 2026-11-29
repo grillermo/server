@@ -50,6 +50,7 @@ SERVICES=(
     "music-upkeep"
     "pocket-id"
     "server/directory"
+    "ai-job-search:./jobs-site/serve"
 )
 
 # Function to create and configure a tmux session

@@ -2,6 +2,7 @@
 # A line starting with ! marks a file deliberately NOT backed up (globs allowed), so the
 # "unlisted SQLite in a live project" warning stays quiet about it.
 
+ai-job-search/jobs-site/data/searches.db
 awh/errors.sqlite3
 chat-chiq-me/data/webui.db
 chat-chiq-me/data/vector_db/chroma.sqlite3
