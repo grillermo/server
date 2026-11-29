@@ -1,57 +1,45 @@
-# top_cpu Service Trackability
+# Service trackability
 
-Services launched by `/Users/grillermo/c/server/after-reboot.sh` must keep a meaningful process title for every long-running child. Use the format:
+The machines monitor (`~/c/my-machines-monitor`) names every process after the
+project it belongs to, automatically. Nothing to register.
 
-```text
-service-role
-```
+## How a process gets its project
 
-The launcher runs each service through `/Users/grillermo/c/server/top-cpu-service-wrapper`, which exports:
+The monitor walks each process's parents until one matches:
 
-```bash
-TOP_CPU_SERVICE
-TOP_CPU_SERVICE_ROOT
-TOP_CPU_SERVICE_TMUX
-TOP_CPU_ROLE
-```
+1. **A tmux pane.** The project is the pane's first folder under `~/c`
+   (its start path, else its current path, else the tmux session name). The
+   role is the rest of that path plus the pane's `@serve-title`, joined by
+   `-`: `~/c/daisolar/cotizacion-generator` + `web` → `daisolar ·
+   cotizacion-generator-web`.
+2. **A `~/c/<project>/` path** in the process's executable or command line,
+   for processes started outside tmux (launchd, brew services).
 
-The wrapper also writes `~/.local/share/top_cpu/services/<service>.env`, allowing my-machines-monitor's monitord to attribute descendants (the registry path keeps its old `top_cpu` name) by wrapper ancestry.
+Neither: the process keeps its plain name. Processes on
+`my-machines-monitor/monitord/config/process-exclusions.txt` are never
+attributed, nor is anything they start.
 
-## Ruby / Rack / Rails / Puma
+## What a service needs
 
-Set titles in boot hooks, Puma config, Rack startup, and job entrypoints when the default title would be `ruby`, `rackup`, `rails`, or `puma`:
+Start it the usual way and it is named: `after-reboot.sh` opens a tmux
+session per entry in `SERVICES`, and a `./serve` that sources
+`serve-in-place.sh` runs each server in a pane started in the project folder
+with `@serve-title` set (`serve_pane web …` → role `web`).
+
+## Process titles (optional)
+
+A process may still set its own `[project-role]` title; when it starts with
+the project name, its role wins over the pane's (`[readitsoon-puma]` →
+`readitsoon · puma`). Useful to tell apart several processes in one pane.
 
 ```ruby
-Process.setproctitle("readitsoon-puma")
-Process.setproctitle("readitsoon-jobs")
+Process.setproctitle("[readitsoon-puma]")
 ```
-
-## Python / FastAPI / Uvicorn
-
-Use `setproctitle`, including startup/lifespan paths so reload children retitle themselves:
-
-```python
-from setproctitle import setproctitle
-
-setproctitle("patatatube-api")
-```
-
-## Node / Bun
-
-Prefer the runtime title API:
 
 ```js
-process.title = "blog_grillermo_com-web";
+process.title = "[blog_grillermo_com-web]"; // Node; Bun ignores this on macOS
 ```
-
-Where the runtime overwrites titles, launch the process with `exec -a service-role`.
-
-## PHP / Kimai
-
-Prefer wrapper-level aliases for CLI server entrypoints:
 
 ```bash
-exec -a kimai-web php -S localhost:8001 -t public/
+exec -a "[readability-web]" bun server.js 4002   # any runtime, from the launcher
 ```
-
-Use `cli_set_process_title("kimai-web")` only for PHP entrypoints where it is known to work.
