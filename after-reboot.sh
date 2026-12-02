@@ -51,6 +51,7 @@ SERVICES=(
     "pocket-id"
     "server/directory"
     "ai-job-search:./jobs-site/serve"
+    "media-server"
 )
 
 # Function to create and configure a tmux session
