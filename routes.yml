@@ -90,6 +90,7 @@ tunnels:
       draw.chiq.me: http://localhost:19450
       telegram-bot.chiq.me: http://localhost:3073
       jobs.chiq.me: http://localhost:6660
+      media.chiq.me: http://127.0.0.1:8095
   pc:
     id: abd3cbbe-02fc-4abc-ad3e-b938a693953e
     routes:
