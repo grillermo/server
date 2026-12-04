@@ -46,7 +46,7 @@ SERVICES=(
     "telegram-bot"
     "claude-draw"
     "bank-app-parser"
-    "claudecodeui"
+    "claudio"
     "music-upkeep"
     "pocket-id"
     "server/directory"
