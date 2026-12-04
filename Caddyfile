@@ -603,7 +603,6 @@ http://192.168.1.1:4031, # compras
 http://192.168.1.1:8787, # articles
 http://192.168.1.1:8090, # chat
 http://192.168.1.1:8091, # sota-llms
-http://192.168.1.1:3040, # claude (CloudCLI UI)
 http://192.168.1.1:8794, # narratey
 http://192.168.1.1:8095, # media
 http://192.168.1.1:3009, # labs

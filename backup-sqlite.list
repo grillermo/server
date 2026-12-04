@@ -24,7 +24,6 @@ qotnews/apiserver/data/qotnews.sqlite
 songfind/library.db
 songfind/lyrics.db
 songfind/sessions.db
-claudio/database/auth.db
 ventas-libres/data/ventas.db
 
 # Not backed up
