@@ -80,7 +80,6 @@ tunnels:
       daisolar-cotizaciones.grillermo.com: http://localhost:3080
       daisolar-bot.chiq.me: http://127.0.0.1:4311
       narratey.chiq.me: http://localhost:8794
-      claude.chiq.me: http://localhost:3040
       hidpad.chiq.me: http://localhost:19481
       daisolar-crm.grillermo.com:
         service: http://localhost:3070
@@ -91,6 +90,7 @@ tunnels:
       telegram-bot.chiq.me: http://localhost:3073
       jobs.chiq.me: http://localhost:6660
       media.chiq.me: http://127.0.0.1:8095
+      claudio.chiq.me: http://localhost:3040
   pc:
     id: abd3cbbe-02fc-4abc-ad3e-b938a693953e
     routes:
