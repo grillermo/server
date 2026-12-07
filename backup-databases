@@ -3,7 +3,8 @@
 #
 #   Postgres: globals plus one `pg_dump -Fc` per database, skipping templates and *_test DBs.
 #   SQLite:   every file listed in backup-sqlite.list, copied with sqlite3 .backup (WAL-safe)
-#             and checked with PRAGMA quick_check.
+#             and checked with PRAGMA quick_check. A listed file that is missing is skipped
+#             with a notification; the rest are still backed up.
 #   MariaDB:  nothing live uses it (only the abandoned kimai DB), so it is not backed up.
 #
 # The archive is kept in ~/backups/databases (last 3) and uploaded to S3, but only after a probe
@@ -60,15 +61,20 @@ while IFS= read -r line; do
   if [ "${line:0:1}" = "!" ]; then ignored+=("${line:1}"); else listed+=("$line"); fi
 done <"$SQLITE_LIST"
 
+missing=()
 for rel in "${listed[@]}"; do
   src="$PROJECTS/$rel"
-  [ -f "$src" ] || fail "SQLite file in backup-sqlite.list is missing: $rel"
+  [ -f "$src" ] || { missing+=("$rel"); continue; }
   dst="$work/sqlite/${rel//\//__}"
   sqlite3 "$src" ".timeout 30000" ".backup '$dst'"
   check="$(sqlite3 "$dst" 'pragma quick_check')"
   [ "$check" = "ok" ] || fail "SQLite copy of $rel failed quick_check: $check"
 done
-echo "sqlite: ${#listed[@]} files"
+echo "sqlite: $((${#listed[@]} - ${#missing[@]})) of ${#listed[@]} files"
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "WARNING: skipped SQLite files in backup-sqlite.list that don't exist: ${missing[*]}"
+  notify "macmini DB backup: missing SQLite" "Skipped, the rest is backed up. Restore the file or remove it from server/backup-sqlite.list: ${missing[*]}" high
+fi
 
 # Warn (without failing) about SQLite files in live tmux projects that the list doesn't mention,
 # so a new project's database doesn't go unnoticed.
