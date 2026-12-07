@@ -6,6 +6,7 @@ ai-job-search/jobs-site/data/searches.db
 awh/errors.sqlite3
 chat-chiq-me/data/webui.db
 chat-chiq-me/data/vector_db/chroma.sqlite3
+compras/data/compras.db
 compras/data/purchases.db
 daisolar/cotizacion-generator/storage/quotes.db
 daisolar/bot/fake-daisolar-bot/data/d1.sqlite
@@ -19,6 +20,7 @@ ntfyllermo/data/user.db
 ntfyllermo/data/webpush.db
 ntfyllermo/data/cache.db
 patatatube/data/watch_later.sqlite
+patatatube/data/watch_later.pre-plex-removal.sqlite  # one-off snapshot; drop this line when deleting the file
 pocket-id/data/pocket-id.db
 qotnews/apiserver/data/qotnews.sqlite
 songfind/library.db
