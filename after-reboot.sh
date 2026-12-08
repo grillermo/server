@@ -51,6 +51,7 @@ SERVICES=(
     "server/directory"
     "ai-job-search:./jobs-site/serve"
     "media-server"
+    "ipad-send"
 )
 
 # Function to create and configure a tmux session
