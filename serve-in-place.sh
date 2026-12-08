@@ -18,7 +18,9 @@
 : "${APP_DIR:?set APP_DIR before sourcing serve-in-place.sh}"
 
 # No login shell when git-sync runs us; tmux panes inherit this PATH below.
-export PATH="$HOME/.rbenv/shims:$HOME/Library/pnpm:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# Node 24 from nvm is the one Node every app runs on.
+NODE24_BIN=$(command ls -d "$HOME"/.nvm/versions/node/v24.*/bin 2>/dev/null | sort -V | tail -1)
+export PATH="${NODE24_BIN:+$NODE24_BIN:}$HOME/.rbenv/shims:$HOME/Library/pnpm:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # Set by serve_load_env; each pane command sources it again, because a pane
 # gets the tmux server's environment, not this script's.
