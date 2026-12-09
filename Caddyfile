@@ -569,7 +569,8 @@
 # (ad-free clone of briansjobsearch.com) in ~/c/ai-job-search/jobs-site and its
 # search-history API, both served by jobs-site/server.py (./serve, loopback
 # :6661) behind a password (JOBS_SITE_PASSWORD in jobs-site/.env, one-year
-# cookie). The server only answers /, /index.html, /login, /api/* and /health;
+# cookie). The server only answers /, /index.html, /applications, /login, /api/*
+# and /health;
 # the rest of that repo is private and never served.
 :6660 {
 	encode zstd gzip
