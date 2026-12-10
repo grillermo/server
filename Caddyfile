@@ -536,6 +536,33 @@
 	}
 }
 
+# dev.grillermo.com — the Cloudflare tunnel points at :7080. Guillermo's
+# engineering blog: static HTML in ~/c/dev_grillermo_com, no build step;
+# git-sync fast-forwards the checkout, so a commit is live within seconds.
+:7080 {
+	encode zstd gzip
+
+	root * /Users/grillermo/c/dev_grillermo_com
+
+	@blocked {
+		path_regexp \.(php|aspx|asp|jsp|cgi)$
+		path /wp-admin* /wp-login.php /xmlrpc.php
+	}
+	respond @blocked "Not Found" 404
+
+	@private path /.git /.git/* /README.md /.gitignore
+	respond @private 404
+
+	# Pages revalidate quickly so a new post shows up right away.
+	header Cache-Control "public, max-age=60, s-maxage=600, stale-while-revalidate=86400"
+
+	file_server
+	handle_errors 404 {
+		rewrite * /404.html
+		file_server
+	}
+}
+
 # elisa — "Elisa aprende música" (~/c/bbsharp, deployed with `make deploy`). bluey.chiq.me points at :8096.
 :8096 {
 	root * /Users/grillermo/c/elisa-www
