@@ -52,6 +52,7 @@ SERVICES=(
     "ai-job-search:./jobs-site/serve"
     "media-server"
     "ipad-send"
+    "sheralo:./server/serve"
 )
 
 # Function to create and configure a tmux session
