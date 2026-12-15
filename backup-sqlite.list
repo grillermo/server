@@ -10,6 +10,7 @@ compras/data/compras.db
 compras/data/purchases.db
 daisolar/cotizacion-generator/storage/quotes.db
 daisolar/bot/fake-daisolar-bot/data/d1.sqlite
+dev_grillermo_com/data/blog.db
 ebooks/metadata.db
 music-upkeep/data/navidrome.db
 my-articles/articles/articles.db
