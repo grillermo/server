@@ -53,6 +53,7 @@ SERVICES=(
     "media-server"
     "ipad-send"
     "sheralo:./server/serve"
+    "dev_grillermo_com"
 )
 
 # Function to create and configure a tmux session
