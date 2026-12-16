@@ -25,6 +25,10 @@
 #
 # gpu-gate/serve runs this and then attaches the terminal to the session.
 #
+# Outside that session it also starts narratey's Phonon TTS and claudio (the
+# CloudCLI web UI, ~/c/claudio/serve, session "claudio", 127.0.0.1:3040, public
+# as claudio.chiq.me through this PC's Cloudflare tunnel).
+#
 #   pi   -> 127.0.0.1:8080  (gate) -> 127.0.0.1:8081  llama
 #   phone-> <lan>:8787      (gate) -> 127.0.0.1:8788  mema
 #   mac  -> <lan>:8790      (gate) -> 127.0.0.1:8791  tts
@@ -134,6 +138,16 @@ if responding http://127.0.0.1:8795/v1/health; then
 else
   echo "after-reboot.linux: starting narratey-tts"
   ( cd "$HOME/c/narratey/tts" && ./serve ) || echo "after-reboot.linux: narratey-tts ./serve returned non-zero"
+fi
+
+# --- claudio / CloudCLI (loopback 3040, its own tmux session) ----------------
+# ./serve builds first, then starts the "web" pane of session "claudio"; it
+# needs node_modules (npm ci under Node 24) and its login in ~/.cloudcli/auth.db.
+if responding http://127.0.0.1:3040/; then
+  echo "after-reboot.linux: claudio already serving, leaving it"
+else
+  echo "after-reboot.linux: starting claudio"
+  ( cd "$HOME/c/claudio" && ./serve ) || echo "after-reboot.linux: claudio ./serve returned non-zero"
 fi
 
 # Close whatever else is in the session (resurrected shells, the first pane of

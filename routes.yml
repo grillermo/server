@@ -29,7 +29,6 @@ tunnels:
       datacenters-time-to-merge-prs.grillermo.com: http://localhost:8000
       understand-datacenters-models.grillermo.com: http://127.0.0.1:5173
       comunidad-antesis-development.chiq.me: http://localhost:4020
-      claudio.chiq.me: http://localhost:3040
   macmini-production:
     id: 744662cd-00b3-4fcb-a278-b66ee1111d5e
     caddy: true
@@ -100,3 +99,4 @@ tunnels:
       llm.chiq.me: http://localhost:8080
       mema.chiq.me: http://localhost:8787
       tts.chiq.me: http://localhost:8795
+      claudio.chiq.me: http://localhost:3040
