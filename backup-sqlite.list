@@ -22,6 +22,7 @@ ntfyllermo/data/webpush.db
 ntfyllermo/data/cache.db
 patatatube/data/watch_later.sqlite
 pocket-id/data/pocket-id.db
+sheralo/server/data/sheralo.db
 qotnews/apiserver/data/qotnews.sqlite
 songfind/library.db
 songfind/lyrics.db
