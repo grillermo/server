@@ -5,6 +5,9 @@
 #   SQLite:   every file listed in backup-sqlite.list, copied with sqlite3 .backup (WAL-safe)
 #             and checked with PRAGMA quick_check. A listed file that is missing is skipped
 #             with a notification; the rest are still backed up.
+#   Files:    every folder listed in backup-files.list (uploaded images and the like), copied
+#             as it is. A folder not created yet is skipped; one whose project is gone is skipped
+#             with a notification.
 #   MariaDB:  nothing live uses it (only the abandoned kimai DB), so it is not backed up.
 #
 # The archive is kept in ~/backups/databases (last 3) and uploaded to S3, but only after a probe
@@ -12,13 +15,15 @@
 #
 #   ./backup-databases            full run
 #   NO_UPLOAD=1 ./backup-databases  skip S3, keep the local archive
+#   NO_UPLOAD=1 LOCAL_DIR=/tmp/x ./backup-databases  a test run that leaves the nightly archives alone
 set -eEuo pipefail
 export PATH="/opt/homebrew/opt/postgresql@18/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PROJECTS="$HOME/c"
 SQLITE_LIST="$HERE/backup-sqlite.list"
-LOCAL_DIR="$HOME/backups/databases"
+FILES_LIST="$HERE/backup-files.list"
+LOCAL_DIR="${LOCAL_DIR:-$HOME/backups/databases}"
 KEEP_LOCAL=3
 BUCKET="guillermo-public"
 PREFIX="mac-mini-postgres-databases"
@@ -100,10 +105,32 @@ if [ "${#unlisted[@]}" -gt 0 ]; then
   notify "macmini DB backup: unlisted SQLite" "Add to server/backup-sqlite.list (or ! to skip): ${unlisted[*]}"
 fi
 
+# --- Files ------------------------------------------------------------------------------------
+mkdir "$work/files"
+dirs=() copied=0 gone=()
+while IFS= read -r line; do
+  line="${line%%#*}"; line="$(echo "$line" | xargs)"
+  [ -n "$line" ] && dirs+=("$line")
+done <"$FILES_LIST"
+for rel in ${dirs[@]+"${dirs[@]}"}; do
+  src="$PROJECTS/$rel"
+  if [ ! -d "$src" ]; then
+    [ -d "$PROJECTS/${rel%%/*}" ] || gone+=("$rel")
+    continue
+  fi
+  cp -Rp "$src" "$work/files/${rel//\//__}"
+  copied=$((copied + 1))
+done
+echo "files: $copied of ${#dirs[@]} folders ($(find "$work/files" -type f | wc -l | tr -d ' ') files)"
+if [ "${#gone[@]}" -gt 0 ]; then
+  echo "WARNING: projects in backup-files.list that don't exist: ${gone[*]}"
+  notify "macmini backup: missing project" "Skipped, the rest is backed up. Fix server/backup-files.list: ${gone[*]}" high
+fi
+
 # --- Archive ----------------------------------------------------------------------------------
 mkdir -p "$LOCAL_DIR"
 archive="$LOCAL_DIR/macmini-dbs-$stamp.tar.gz"
-tar -czf "$archive.partial" -C "$work" postgres sqlite
+tar -czf "$archive.partial" -C "$work" postgres sqlite files
 mv "$archive.partial" "$archive"
 size="$(stat -f %z "$archive")"
 echo "archive: $archive ($((size / 1024 / 1024)) MB)"

@@ -1,0 +1,5 @@
+# Folders of plain files (uploads and the like) backed up nightly by backup-databases, into
+# files/ in the same archive as the databases. Paths are relative to ~/c. A folder that does not
+# exist yet is skipped quietly (an app creates it on first use); a missing project is reported.
+
+dev_grillermo_com/uploads     # images uploaded in blogllermo's editor
