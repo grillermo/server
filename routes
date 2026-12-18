@@ -7,8 +7,8 @@
 #
 #   ./routes pull                   write routes.yml from what Cloudflare has now
 #   ./routes sync [--dry-run]       make Cloudflare match routes.yml
-#   ./routes create HOST URL [--tunnel NAME] [--caddy PORT]
-#   ./routes modify HOST URL [--tunnel NAME] [--caddy PORT | --no-caddy]
+#   ./routes create HOST URL [--tunnel NAME] [--caddy PORT] [--share-port]
+#   ./routes modify HOST URL [--tunnel NAME] [--caddy PORT | --no-caddy] [--share-port]
 #   ./routes delete|remove HOST
 #   ./routes list
 #
@@ -16,6 +16,11 @@
 # --dry-run. Editing routes.yml by hand and running ./routes sync does the
 # same thing. create uses the tunnel this machine runs unless --tunnel says
 # otherwise; modify --tunnel moves a route to another tunnel.
+#
+# create and modify refuse a local port (in the service URL or behind
+# caddy:) that another host on the same tunnel already uses, since two apps
+# can't listen on one port. --share-port allows it for a deliberate alias
+# (f.chiq.me and files.chiq.me both on :33333).
 #
 # sync is a full reconcile of every tunnel in routes.yml, in this order:
 #   1. Caddy: a route with `caddy:` (allowed only on the tunnel marked
@@ -601,13 +606,14 @@ module Routes
     end
 
     def run
-      opts = { dry_run: false, caddy: nil, no_caddy: false, tunnel: nil }
+      opts = { dry_run: false, caddy: nil, no_caddy: false, tunnel: nil, share_port: false }
       parser = OptionParser.new do |o|
         o.banner = USAGE
         o.on("--dry-run") { opts[:dry_run] = true }
         o.on("--caddy PORT", Integer) { |port| opts[:caddy] = port }
         o.on("--no-caddy") { opts[:no_caddy] = true }
         o.on("--tunnel NAME") { |name| opts[:tunnel] = name }
+        o.on("--share-port") { opts[:share_port] = true }
       end
       args = parser.parse(@argv)
       command = args.shift
@@ -727,7 +733,7 @@ module Routes
       end
     end
 
-    def create(host, url, caddy:, tunnel:, dry_run:)
+    def create(host, url, caddy:, tunnel:, dry_run:, share_port:)
       host = Routes.normalize_host(host)
       url = Routes.normalize_url(url)
       registry = Registry.load(REGISTRY)
@@ -735,14 +741,16 @@ module Routes
       raise Error, "#{host} is already routed on #{owner.name}; use ./routes modify" if owner
 
       target = tunnel ? registry.tunnel(tunnel) : local_tunnel(registry)
-      target.routes[host] = caddy ? { "service" => "http://localhost:#{caddy}", "caddy" => url } : { "service" => url }
+      route = caddy ? { "service" => "http://localhost:#{caddy}", "caddy" => url } : { "service" => url }
+      check_ports(target, host, route, {}) unless share_port
+      target.routes[host] = route
       sync(registry, dry_run: dry_run, save: true)
     end
 
     # With caddy: in front, URL is the new upstream behind Caddy; otherwise it
     # is where Cloudflare points. --caddy PORT puts Caddy in front (or moves
     # it), --no-caddy takes it out, --tunnel moves the route to that tunnel.
-    def modify(host, url, caddy:, no_caddy:, tunnel:, dry_run:)
+    def modify(host, url, caddy:, no_caddy:, tunnel:, dry_run:, share_port:)
       host = Routes.normalize_host(host)
       url = Routes.normalize_url(url)
       raise Error, "--caddy and --no-caddy together make no sense" if caddy && no_caddy
@@ -762,6 +770,7 @@ module Routes
         route["service"] = url
       end
       target = tunnel ? registry.tunnel(tunnel) : owner
+      check_ports(target, host, route, target == owner ? owner.routes[host] : {}) unless share_port
       if target == owner
         owner.routes[host] = route
       else
@@ -777,6 +786,28 @@ module Routes
       owner = registry.owner(host) or raise Error, "#{host} is not in routes.yml"
       owner.routes.delete(host)
       sync(registry, dry_run: dry_run, save: true)
+    end
+
+    # Local ports a route sends traffic to: its service, and the upstream
+    # behind Caddy. Remote URLs and non-HTTP services have none.
+    def local_ports(route)
+      [route["service"], route["caddy"]].compact.filter_map do |url|
+        url[%r{\Ahttps?://(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)}, 1]&.to_i
+      end
+    end
+
+    # Raises if the route takes a port another host on the tunnel already
+    # uses. Ports the route had before (old) are left alone, so modifying one
+    # of a set of aliases still works.
+    def check_ports(tunnel, host, route, old)
+      clashes = (local_ports(route) - local_ports(old)).uniq.filter_map do |port|
+        users = tunnel.routes.reject { |other, _| other == host }.select { |_, r| local_ports(r).include?(port) }.keys
+        ":#{port} is already used by #{users.join(', ')}" unless users.empty?
+      end
+      return if clashes.empty?
+
+      raise Error, "#{host} on #{tunnel.name}: #{clashes.join('; ')}.\n" \
+                   "Pick a free port, or pass --share-port if this host is meant to be an alias of the same app."
     end
 
     def local_tunnel(registry)

@@ -253,6 +253,31 @@ class RoutesTest < Minitest::Test
     assert_equal({ "service" => "http://localhost:8080", "caddy" => "http://localhost:8081", "note" => "my thing" }, registry.tunnel("macmini").routes["sub.grillermo.com"])
   end
 
+  def test_create_refuses_a_port_another_host_on_the_tunnel_uses
+    error = assert_raises(Routes::Error) { run!("create", "dup.chiq.me", "3500") }
+    assert_match(/:3500 is already used by rulinky.grillermo.com/, error.message)
+    assert_nil registry.owner("dup.chiq.me")
+    assert_includes run!("create", "dup.chiq.me", "3500", "--share-port"), "+ route  dup.chiq.me"
+  end
+
+  def test_create_checks_the_port_behind_caddy_too
+    error = assert_raises(Routes::Error) { run!("create", "sub.grillermo.com", "3020", "--caddy", "8080") }
+    assert_match(/:3020 is already used by cal.grillermo.com/, error.message)
+  end
+
+  def test_same_port_on_another_tunnel_is_fine
+    assert_includes run!("create", "other.chiq.me", "3500", "--tunnel", "pc"), "+ route  other.chiq.me"
+  end
+
+  def test_modify_refuses_a_taken_port_but_not_the_one_it_already_has
+    error = assert_raises(Routes::Error) { run!("modify", "cal.grillermo.com", "3500") }
+    assert_match(/:3500 is already used by rulinky.grillermo.com/, error.message)
+    run!("create", "alias.grillermo.com", "3500", "--share-port")
+    assert_includes run!("modify", "alias.grillermo.com", "http://localhost:3500/"), "alias.grillermo.com"
+    error = assert_raises(Routes::Error) { run!("modify", "enhance.chiq.me", "3500", "--tunnel", "macmini") }
+    assert_match(/enhance.chiq.me on macmini: :3500/, error.message)
+  end
+
   def test_pull_settles_a_host_routed_on_two_tunnels_by_its_dns
     @api.configs["pc"]["ingress"].unshift({ "hostname" => "cal.grillermo.com", "service" => "http://localhost:80" })
     out = run!("pull")
