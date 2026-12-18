@@ -92,7 +92,7 @@ tunnels:
       media.chiq.me: http://127.0.0.1:8095
       dev.grillermo.com: http://localhost:7080
       sheralo.chiq.me: http://localhost:8420
-      my-projects.chiq.me: http://localhost:8090
+      my-projects.chiq.me: http://localhost:8097
   pc:
     id: abd3cbbe-02fc-4abc-ad3e-b938a693953e
     routes:
