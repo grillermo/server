@@ -1,0 +1,28 @@
+# macmini packet filter: block inbound IPv6 from the internet, keep the LAN.
+#
+# The Telmex router (Huawei HG8145V5) does not filter inbound IPv6, so every
+# service listening on * was reachable from anywhere (router-security-report,
+# Dec 2026). The macOS Application Firewall can only allow or block per app, not
+# per source, so it cannot keep Caddy open to the LAN and closed to the
+# internet. This ruleset does that at the packet level.
+#
+# Scope: only en0 (Ethernet) and en1 (Wi-Fi), only IPv6, only new inbound
+# TCP/UDP. Untouched: IPv4 (the router NATs it), loopback, Docker bridges,
+# Tailscale (utun*), Cloudflare tunnels (outbound), ICMPv6 (neighbor discovery
+# needs it), and replies to connections the Mac opens itself.
+#
+# Installed by `sudo ./pf/install` (copied to /etc/pf.anchors/grillermo) and
+# loaded at boot by the com.grillermo.pf LaunchDaemon. Undo: `sudo ./pf/install --off`.
+
+lan_if = "{ en0 en1 }"
+
+# flags any: connections already open when the rules load keep working.
+pass out quick all flags any keep state
+
+pass in quick on $lan_if inet6 proto icmp6 all
+pass in quick on $lan_if inet6 from fe80::/10 to any keep state
+pass in quick on $lan_if inet6 from (en0:network) to any keep state
+pass in quick on $lan_if inet6 from (en1:network) to any keep state
+pass in quick on $lan_if inet6 to ff00::/8
+
+block in quick on $lan_if inet6 proto { tcp udp } all

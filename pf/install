@@ -1,0 +1,59 @@
+#!/bin/bash
+# Install, reload or remove the macmini's IPv6 packet filter (see grillermo.anchor).
+#
+#   sudo ./pf/install          install or update the rules, enable pf, load at boot
+#   sudo ./pf/install --off    flush the rules and stop loading them at boot
+#   sudo ./pf/install --boot   what the LaunchDaemon runs: re-add the anchor to
+#                              /etc/pf.conf if a macOS update reset it, then load
+#
+# macOS only. Needs root.
+set -euo pipefail
+
+ANCHOR=/etc/pf.anchors/grillermo
+HELPER=/usr/local/sbin/grillermo-pf
+PLIST=/Library/LaunchDaemons/com.grillermo.pf.plist
+PF_CONF=/etc/pf.conf
+LINES='anchor "grillermo"
+load anchor "grillermo" from "/etc/pf.anchors/grillermo"'
+
+[ "$(id -u)" -eq 0 ] || { echo "run with sudo" >&2; exit 1; }
+
+ensure_pf_conf() {
+  grep -q '^anchor "grillermo"' "$PF_CONF" || printf '\n# grillermo: block inbound IPv6 from the internet\n%s\n' "$LINES" >> "$PF_CONF"
+}
+
+load() {
+  /sbin/pfctl -n -f "$PF_CONF"
+  /sbin/pfctl -f "$PF_CONF" 2>/dev/null
+  /sbin/pfctl -E 2>&1 | grep -v -e '^No ALTQ' -e 'ALTQ related' || true
+}
+
+case "${1:-}" in
+  --boot)
+    ensure_pf_conf
+    load
+    ;;
+  --off)
+    /sbin/pfctl -a grillermo -F all 2>/dev/null || true
+    launchctl bootout system "$PLIST" 2>/dev/null || true
+    rm -f "$PLIST" "$HELPER"
+    sed -i '' -e '/^# grillermo: block inbound IPv6/d' -e '/^anchor "grillermo"$/d' -e '/^load anchor "grillermo"/d' "$PF_CONF"
+    rm -f "$ANCHOR"
+    echo "removed: grillermo rules flushed, boot loader gone (pf itself stays as macOS left it)"
+    ;;
+  "")
+    here=$(cd "$(dirname "$0")" && pwd)
+    /sbin/pfctl -n -f "$here/grillermo.anchor"
+    install -m 644 -o root -g wheel "$here/grillermo.anchor" "$ANCHOR"
+    install -d -m 755 /usr/local/sbin
+    install -m 755 -o root -g wheel "$here/install" "$HELPER"
+    install -m 644 -o root -g wheel "$here/com.grillermo.pf.plist" "$PLIST"
+    ensure_pf_conf
+    load
+    launchctl bootout system "$PLIST" 2>/dev/null || true
+    launchctl bootstrap system "$PLIST"
+    echo "loaded:"
+    /sbin/pfctl -a grillermo -s rules 2>/dev/null
+    ;;
+  *) echo "usage: sudo $0 [--off|--boot]" >&2; exit 2 ;;
+esac
