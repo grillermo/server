@@ -25,9 +25,9 @@
 #
 # gpu-gate/serve runs this and then attaches the terminal to the session.
 #
-# Outside that session it also starts narratey's Phonon TTS and claudio (the
-# CloudCLI web UI, ~/c/claudio/serve, session "claudio", 127.0.0.1:3040, public
-# as claudio.chiq.me through this PC's Cloudflare tunnel).
+# Outside that session it also starts claudio (the CloudCLI web UI,
+# ~/c/claudio/serve, session "claudio", 127.0.0.1:3040, public as
+# claudio.chiq.me through this PC's Cloudflare tunnel).
 #
 #   pi   -> 127.0.0.1:8080  (gate) -> 127.0.0.1:8081  llama
 #   phone-> <lan>:8787      (gate) -> 127.0.0.1:8788  mema
@@ -130,14 +130,6 @@ if responding http://127.0.0.1:7000/; then
 else
   echo "after-reboot.linux: starting simple-enhance"
   ( cd "$HOME/c/simple-enhance" && ./serve ) || echo "after-reboot.linux: simple-enhance ./serve returned non-zero"
-fi
-
-# --- narratey's Phonon TTS (LAN 8795, CPU only, its own tmux session) ---------
-if responding http://127.0.0.1:8795/v1/health; then
-  echo "after-reboot.linux: narratey-tts already serving, leaving it"
-else
-  echo "after-reboot.linux: starting narratey-tts"
-  ( cd "$HOME/c/narratey/tts" && ./serve ) || echo "after-reboot.linux: narratey-tts ./serve returned non-zero"
 fi
 
 # --- claudio / CloudCLI (loopback 3040, its own tmux session) ----------------

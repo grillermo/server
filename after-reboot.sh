@@ -19,7 +19,6 @@ SERVICES=(
     "ebooks"
     "readability"
     "readitsoon"
-    "narratey:app/serve"
     "blog_grillermo_com"
     "file_server"
     "yosubee"
