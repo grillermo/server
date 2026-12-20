@@ -6,6 +6,7 @@ ai-job-search/jobs-site/data/searches.db
 awh/errors.sqlite3
 chat-chiq-me/data/webui.db
 chat-chiq-me/data/vector_db/chroma.sqlite3
+claudio/data/claudio.db
 compras/data/compras.db
 compras/data/purchases.db
 daisolar/cotizacion-generator/storage/quotes.db
