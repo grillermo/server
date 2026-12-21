@@ -25,17 +25,23 @@
 #
 # gpu-gate/serve runs this and then attaches the terminal to the session.
 #
-# Outside that session it also starts claudio (the CloudCLI web UI,
-# ~/c/claudio/serve, session "claudio", 127.0.0.1:3040, public as
-# claudio.chiq.me through this PC's Cloudflare tunnel).
+#   - runner: claudio-runner, which runs approved Claudio tasks as Claude
+#             sessions in tmux. It has no port and uses no VRAM; it polls the
+#             macmini's claudio-server (http://192.168.1.1:4610). After
+#             ~/c/claudio/activate builds a new one, restart it with
+#             `pkill -x claudio-runner`, wait for it to exit, and re-run this
+#             script. Task sessions survive: the new runner picks them up.
 #
 #   pi   -> 127.0.0.1:8080  (gate) -> 127.0.0.1:8081  llama
 #   phone-> <lan>:8787      (gate) -> 127.0.0.1:8788  mema
 #   mac  -> <lan>:8790      (gate) -> 127.0.0.1:8791  tts
 #
 # Idempotent and self-healing: each process is (re)started only when it is not
-# answering its health endpoint, so re-running this (or `systemctl --user restart
-# after-reboot`) leaves a healthy one alone but revives a dead one in its pane.
+# answering its health endpoint (the runner: when no such process exists), so
+# re-running this leaves a healthy one alone but revives a dead one in its pane.
+# Re-run the script itself, never `systemctl --user restart after-reboot`: the
+# tmux server started here lives in that unit's cgroup, so stopping the unit
+# kills every tmux session, Claude's task sessions included.
 # Any other pane in the session (a bare shell tmux-resurrect brought back) is
 # closed.
 set -uo pipefail
@@ -52,6 +58,7 @@ TTS_ENV="$HOME/c/server/tts/.env"                    # provides TTS_AUTH_TOKEN
 ENHANCE_ENV="$HOME/c/simple-enhance/.env"            # provides ENHANCE_AUTH_TOKEN
 GATE_DIR="$HOME/c/server/gpu-gate"
 GATE_BIN="$GATE_DIR/gpu-gate"
+RUNNER_BIN="$HOME/.local/bin/claudio-runner"         # built by ~/c/claudio/activate
 
 # start_pane/pane_for from the helper every ./serve uses, so ~/c/mema/serve
 # lands its pane in this same session.
@@ -132,20 +139,25 @@ else
   ( cd "$HOME/c/simple-enhance" && ./serve ) || echo "after-reboot.linux: simple-enhance ./serve returned non-zero"
 fi
 
-# --- claudio / CloudCLI (loopback 3040, its own tmux session) ----------------
-# ./serve builds first, then starts the "web" pane of session "claudio"; it
-# needs node_modules (npm ci under Node 24) and its login in ~/.cloudcli/auth.db.
-if responding http://127.0.0.1:3040/; then
-  echo "after-reboot.linux: claudio already serving, leaving it"
+# --- claudio-runner (no port; polls claudio-server on the macmini) ------------
+# Built into ~/.local/bin by ~/c/claudio/activate. It has nothing to curl, so
+# "running" means the process exists, in this pane or anywhere else: two
+# runners on one machine would each fill their own slots. Its PATH reaches the
+# task sessions it launches, hence pnpm, which this script's PATH lacks.
+if pgrep -u "$(id -u)" -x claudio-runner >/dev/null; then
+  echo "after-reboot.linux: claudio-runner already running, leaving it"
+elif [ ! -x "$RUNNER_BIN" ]; then
+  echo "after-reboot.linux: $RUNNER_BIN missing, run ~/c/claudio/activate"
 else
-  echo "after-reboot.linux: starting claudio"
-  ( cd "$HOME/c/claudio" && ./serve ) || echo "after-reboot.linux: claudio ./serve returned non-zero"
+  echo "after-reboot.linux: starting claudio-runner"
+  APP_DIR="$HOME/c/claudio" SERVICE=claudio-runner start_pane runner \
+    "env PATH=\"$HOME/.local/share/pnpm/bin:$PATH\" \"$RUNNER_BIN\""
 fi
 
 # Close whatever else is in the session (resurrected shells, the first pane of
 # a new session), and kill the per-server sessions this replaced.
 tmux list-panes -t "=$SESSION:" -F '#{pane_id} #{?#{@serve-title},#{@serve-title},#{pane_title}}' |
-  awk '$2!="gate" && $2!="llama" && $2!="mema" && $2!="tts" && $2!="enhance" {print $1}' |
+  awk '$2!="gate" && $2!="llama" && $2!="mema" && $2!="tts" && $2!="enhance" && $2!="runner" {print $1}' |
   while read -r pane; do tmux kill-pane -t "$pane"; done
 tmux select-layout -t "=$SESSION:" even-vertical >/dev/null
 for old in llama mema gpu-gate; do
