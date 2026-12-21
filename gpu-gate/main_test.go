@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -45,6 +47,12 @@ func TestGPUPredicates(t *testing.T) {
 	req := func(method, path string) *http.Request {
 		return httptest.NewRequest(method, path, nil)
 	}
+	wsReq := func(path string) *http.Request {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Connection", "Upgrade")
+		r.Header.Set("Upgrade", "websocket")
+		return r
+	}
 	cases := []struct {
 		name string
 		fn   func(*http.Request) bool
@@ -60,6 +68,8 @@ func TestGPUPredicates(t *testing.T) {
 		{"mema models ungated", memaGPU, req("GET", "/v1/models"), false},
 		{"mema health ungated", memaGPU, req("GET", "/v1/health"), false},
 		{"mema status ungated", memaGPU, req("GET", "/v1/status"), false},
+		{"mema stream upgrade", memaGPU, wsReq("/v1/stream"), true},
+		{"mema stream without upgrade ungated", memaGPU, req("GET", "/v1/stream"), false},
 		{"tts speech", ttsGPU, req("POST", "/v1/audio/speech"), true},
 		{"tts health ungated", ttsGPU, req("GET", "/v1/health"), false},
 		{"tts unload ungated", ttsGPU, req("POST", "/v1/unload"), false},
@@ -289,4 +299,67 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("condition never became true")
+}
+
+// A WebSocket to mema holds the GPU until the socket closes: a chat meanwhile
+// is refused, and gets through once it is gone.
+func TestStreamHoldsTheGPUForTheSocketsLife(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") == "" {
+			_, _ = io.WriteString(w, "upstream-ok") // the chat, once the GPU is free
+			return
+		}
+		conn, brw, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Errorf("hijack: %v", err)
+			return
+		}
+		defer conn.Close()
+		_, _ = brw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+		_ = brw.Flush()
+		_, _ = io.Copy(io.Discard, conn) // until the client closes
+	}))
+	defer upstream.Close()
+	u, _ := url.Parse(upstream.URL)
+
+	g := &gpu{}
+	mema := httptest.NewServer(g.handler(side{
+		name:    "mema",
+		proxy:   httputil.NewSingleHostReverseProxy(u),
+		isGPU:   memaGPU,
+		busyMsg: `{"detail":"GPU not available"}`,
+	}))
+	defer mema.Close()
+	llama := g.handler(side{
+		name:    "llama",
+		proxy:   httputil.NewSingleHostReverseProxy(u),
+		isGPU:   llamaGPU,
+		busyMsg: `{"error":"busy"}`,
+	})
+
+	conn, err := net.Dial("tcp", strings.TrimPrefix(mema.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.WriteString(conn, "GET /v1/stream HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil || resp.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("upgrade: %v %v", resp, err)
+	}
+
+	rec := httptest.NewRecorder()
+	llama(rec, httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader("{}")))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("chat during the stream got %d, want 503", rec.Code)
+	}
+
+	conn.Close()
+	waitFor(t, func() bool {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return g.active == 0
+	})
+	if ok, held := g.acquire("llama"); !ok {
+		t.Fatalf("llama still refused after the stream closed (held by %s)", held)
+	}
 }

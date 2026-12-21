@@ -23,7 +23,7 @@
 // switch does. Requests to the same server that arrive during the switch wait
 // for it instead of loading early.
 //
-//	phone ─▶ :8787 (gate) ─▶ 127.0.0.1:8788  mema/whisker
+//	phone ─▶ :8787 (gate) ─▶ 127.0.0.1:8788  mema/whisker (HTTP, and the /v1/stream WebSocket)
 //	pi    ─▶ :8080 (gate) ─▶ 127.0.0.1:8081  llama.cpp
 //	mac   ─▶ :8790 (gate) ─▶ 127.0.0.1:8791  tts (~/c/server/tts)
 //
@@ -221,10 +221,14 @@ func llamaGPU(r *http.Request) bool {
 		strings.Contains(p, "rerank")
 }
 
-// memaGPU: only transcription uses the GPU (whisker's /v1/transcribe and the
-// OpenAI-style /v1/audio/transcriptions); /v1/health, /v1/status and
-// /v1/models do not.
+// memaGPU: transcription uses the GPU: whisker's /v1/transcribe, the
+// OpenAI-style /v1/audio/transcriptions, and the live /v1/stream WebSocket,
+// which holds the GPU until the socket closes (the proxy's upgrade copy
+// blocks for the socket's life). /v1/health, /v1/status and /v1/models do not.
 func memaGPU(r *http.Request) bool {
+	if r.Method == http.MethodGet && r.URL.Path == "/v1/stream" {
+		return strings.EqualFold(r.Header.Get("Upgrade"), "websocket")
+	}
 	return r.Method == http.MethodPost && strings.Contains(r.URL.Path, "transcri")
 }
 
