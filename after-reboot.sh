@@ -41,7 +41,6 @@ SERVICES=(
     "ventas-libres:./server/serve"
     "cal.diy"
     "my-articles"
-    "plannotator-router"
     "telegram-bot"
     "claude-draw"
     "bank-app-parser"

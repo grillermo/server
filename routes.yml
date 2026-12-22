@@ -67,7 +67,6 @@ tunnels:
       var.chiq.me: http://127.0.0.1:9998
       bluey.chiq.me: http://localhost:8096
       machines.chiq.me: http://localhost:5320
-      review.chiq.me: http://localhost:19432
       news.chiq.me: http://localhost:33842
       music.chiq.me: http://localhost:4533
       insultos-argentinos.grillermo.com: http://localhost:6640
