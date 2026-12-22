@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tailscale on PC-linux: what's left for you</title>
+<style>
+  :root {
+    --paper: #eef2f5;
+    --sheet: #ffffff;
+    --ink: #1b2733;
+    --soft: #5a6878;
+    --line: #d5dde5;
+    --net: #3446c4;
+    --net-tint: #e4e8fb;
+    --done: #2a7a57;
+    --done-tint: #e1f1e8;
+    --todo: #a85f00;
+    --todo-tint: #fbefdc;
+    --code-bg: #17202b;
+    --code-ink: #e6edf3;
+    --heading: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+    --body: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121820;
+      --sheet: #1a222c;
+      --ink: #e3e9ef;
+      --soft: #98a6b5;
+      --line: #2c3643;
+      --net: #8d9bff;
+      --net-tint: #232c4a;
+      --done: #5cc597;
+      --done-tint: #18352a;
+      --todo: #f0a64a;
+      --todo-tint: #3a2a14;
+      --code-bg: #0c1117;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--body);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.1rem 4rem; }
+  h1, h2, h3 { font-family: var(--heading); line-height: 1.2; }
+  h1 { font-size: 1.9rem; font-weight: 800; margin: .4rem 0 .5rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.35rem; font-weight: 750; margin: 2.6rem 0 1rem; }
+  h3 { font-size: 1.12rem; font-weight: 700; margin: 0 0 .5rem; }
+  p { margin: 0 0 .9rem; }
+  a { color: var(--net); text-underline-offset: 3px; overflow-wrap: anywhere; }
+  code { font-family: var(--mono); font-size: .86em; background: var(--net-tint); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+  strong { font-weight: 650; }
+  .lede { color: var(--soft); margin-bottom: 1.4rem; }
+
+  /* The tailnet map: the one memorable element. */
+  .map {
+    background: var(--sheet);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1rem .8rem .7rem;
+  }
+  .map svg { display: block; width: 100%; height: auto; }
+  .map .wire { stroke: var(--net); stroke-width: 2; fill: none; }
+  .map .wire.pending { stroke: var(--todo); stroke-dasharray: 5 5; }
+  .map .hub { fill: var(--net); }
+  .map .node { fill: var(--sheet); stroke: var(--net); stroke-width: 2; }
+  .map .node.off { stroke: var(--soft); stroke-dasharray: 3 3; }
+  .map .node.pc { stroke: var(--todo); stroke-dasharray: 5 4; fill: var(--todo-tint); }
+  .map text { font-family: var(--heading); font-size: 13px; fill: var(--ink); text-anchor: middle; }
+  .map text.sub { font-family: var(--mono); font-size: 10px; fill: var(--soft); }
+  .map text.hubtxt { fill: #fff; font-weight: 700; font-size: 12px; }
+  .map figcaption { font-size: .85rem; color: var(--soft); margin-top: .4rem; text-align: center; }
+  @media (prefers-reduced-motion: no-preference) {
+    .map .wire.pending { animation: march 1.2s linear infinite; }
+    @keyframes march { to { stroke-dashoffset: -20; } }
+  }
+
+  /* Status sections */
+  .status { display: inline-block; font-size: .8rem; font-weight: 700; padding: .15em .6em; border-radius: 999px; vertical-align: middle; margin-left: .4rem; font-family: var(--body); }
+  .status.done { background: var(--done-tint); color: var(--done); }
+  .status.todo { background: var(--todo-tint); color: var(--todo); }
+
+  ul.checked { list-style: none; padding: 0; margin: 0; }
+  ul.checked > li {
+    position: relative;
+    padding: .2rem 0 .9rem 2rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: .9rem;
+  }
+  ul.checked > li:last-child { border-bottom: 0; margin-bottom: 0; }
+  ul.checked > li::before {
+    content: "";
+    position: absolute; left: 0; top: .45rem;
+    width: 1.2rem; height: 1.2rem; border-radius: 50%;
+    background: var(--done) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/80% no-repeat;
+  }
+  ul.checked ul { margin: .5rem 0 0; padding-left: 1.1rem; }
+  ul.checked ul li { margin-bottom: .5rem; }
+  .k { font-weight: 650; }
+
+  ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+  ol.steps > li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 3rem;
+    padding-bottom: 1.6rem;
+  }
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: -.15rem;
+    width: 2.1rem; height: 2.1rem; border-radius: 50%;
+    border: 2px solid var(--todo); color: var(--todo);
+    font: 800 1.05rem/1.95rem var(--heading); text-align: center;
+    background: var(--sheet);
+  }
+  ol.steps > li:not(:last-child)::after {
+    content: ""; position: absolute; left: 1.05rem; top: 2.1rem; bottom: .2rem;
+    border-left: 2px dashed var(--line);
+  }
+
+  .note { font-size: .92rem; color: var(--soft); border-left: 3px solid var(--net); padding: .1rem 0 .1rem .8rem; margin: .8rem 0 1rem; }
+  .note.warn { border-color: var(--todo); }
+  .sub-label { font-size: .92rem; color: var(--soft); margin: 1.2rem 0 .3rem; }
+
+  /* Copyable commands */
+  .cmd {
+    display: flex; align-items: stretch;
+    background: var(--code-bg); color: var(--code-ink);
+    border-radius: 10px; margin: .5rem 0 .8rem; overflow: hidden;
+  }
+  .cmd pre { margin: 0; padding: .75rem .9rem; flex: 1; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .cmd code { background: none; padding: 0; color: inherit; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cmd button {
+    flex: none; border: 0; border-left: 1px solid rgba(255,255,255,.12);
+    background: transparent; color: #b9c6d4; font: 600 .8rem var(--body);
+    padding: 0 .9rem; min-width: 4.4rem; cursor: pointer;
+  }
+  .cmd button:hover { color: #fff; }
+  .cmd button:focus-visible { outline: 2px solid var(--net); outline-offset: -3px; }
+  .cmd button.copied { color: #7fe0b0; }
+
+  footer { margin-top: 3rem; font-size: .85rem; color: var(--soft); border-top: 1px solid var(--line); padding-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Tailscale on PC-linux: what's left for you</h1>
+<p class="lede">The tailnet already exists. The PC only has to join it. Here is what was checked, and the four steps left for you.</p>
+
+<figure class="map" style="margin:0">
+  <svg viewBox="0 0 340 190" role="img" aria-label="Tailnet map: macmini, immunemac and iphone175 are on the tailnet; pc is waiting to join">
+    <line class="wire" x1="170" y1="95" x2="62" y2="38"/>
+    <line class="wire" x1="170" y1="95" x2="278" y2="38"/>
+    <line class="wire" x1="170" y1="95" x2="62" y2="152"/>
+    <line class="wire pending" x1="170" y1="95" x2="278" y2="152"/>
+    <circle class="hub" cx="170" cy="95" r="26"/>
+    <text class="hubtxt" x="170" y="99">hola@</text>
+
+    <rect class="node" x="12" y="18" width="100" height="40" rx="9"/>
+    <text x="62" y="35">macmini</text>
+    <text class="sub" x="62" y="50">100.113.180.3</text>
+
+    <rect class="node" x="228" y="18" width="100" height="40" rx="9"/>
+    <text x="278" y="35">iphone175</text>
+    <text class="sub" x="278" y="50">on the tailnet</text>
+
+    <rect class="node off" x="12" y="132" width="100" height="40" rx="9"/>
+    <text x="62" y="149">immunemac</text>
+    <text class="sub" x="62" y="164">offline 39 days</text>
+
+    <rect class="node pc" x="228" y="132" width="100" height="40" rx="9"/>
+    <text x="278" y="149">pc</text>
+    <text class="sub" x="278" y="164">not joined yet</text>
+  </svg>
+  <figcaption>The tailnet as <code>tailscale status</code> on the macmini shows it, plus the PC that still has to join.</figcaption>
+</figure>
+
+<h2>Already done and checked <span class="status done">Verified</span></h2>
+<ul class="checked">
+  <li><span class="k">What's there now:</span> PC-linux had no Tailscale at all. <code>which tailscale</code> found nothing, there is no <code>tailscaled.service</code>, and there is no <code>tailscale0</code> interface.</li>
+  <li><span class="k">The IP in the git log:</span> <code>100.113.180.3</code> is the <strong>macmini</strong>, not the PC. <code>tailscale status</code> on the macmini shows the tailnet (<code>hola@</code>) with macmini, immunemac (offline 39 days) and iphone175. So the tailnet already exists. The PC only has to join it.</li>
+  <li><span class="k">Package:</span> <code>tailscale 1.102.3-1</code> is in Arch <code>extra</code>, so no AUR is needed.</li>
+  <li><span class="k">Why I couldn't install it:</span> <code>sudo -n</code> asks for a password on this PC, so I couldn't run the install myself.</li>
+  <li><span class="k">Firewall:</span> ufw is <strong>active</strong> on the PC. Without a rule, it would block every connection that comes in from the tailnet.</li>
+  <li><span class="k">DNS:</span> the PC uses systemd-resolved (<code>/etc/resolv.conf</code> points to the stub), so MagicDNS will work as is. <code>/dev/net/tun</code> exists.</li>
+  <li><span class="k">Added to the <code>server</code> repo</span> (commit <code>baa3cbc</code>, made on branch <code>claudio/task-255</code> and since merged into <code>main</code>):
+    <ul>
+      <li><code>tailscale-setup.linux.sh</code> is an install script that is safe to run more than once. It installs the package, enables tailscaled, adds a ufw rule for <code>tailscale0</code>, then runs <code>tailscale up --operator=grillermo --hostname=pc --accept-dns=true</code>. It passes shellcheck.</li>
+      <li><code>docs/tailscale.md</code> lists which machines are on the tailnet and how each one is set up.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>What you need to do <span class="status todo">4 steps</span></h2>
+<ol class="steps">
+  <li>
+    <h3>Run the setup script on the PC</h3>
+    <p>It asks for your sudo password, then prints a login URL.</p>
+    <div class="cmd"><pre><code>~/c/server/tailscale-setup.linux.sh</code></pre><button type="button">Copy</button></div>
+    <p class="note warn">The original notes said to run it from the task worktree, <code>~/c/server/.worktrees/task-255/tailscale-setup.linux.sh</code>, because the branch wasn't merged yet. It has been merged since and that worktree is gone, so use the path above.</p>
+
+    <p class="sub-label">If you'd rather type the steps by hand, here is what the script runs:</p>
+    <div class="cmd"><pre><code>sudo pacman -S --needed --noconfirm tailscale</code></pre><button type="button">Copy</button></div>
+    <div class="cmd"><pre><code>sudo systemctl enable --now tailscaled</code></pre><button type="button">Copy</button></div>
+    <div class="cmd"><pre><code>sudo ufw allow in on tailscale0 comment 'tailnet'</code></pre><button type="button">Copy</button></div>
+    <div class="cmd"><pre><code>sudo tailscale up --operator=grillermo --hostname=pc --accept-dns=true</code></pre><button type="button">Copy</button></div>
+    <p class="note">On a re-run where the PC is already logged in, the script skips <code>tailscale up</code> and runs <code>sudo tailscale set --operator=grillermo</code> instead. It skips the ufw rule if it is already there.</p>
+  </li>
+  <li>
+    <h3>Approve the login in your browser</h3>
+    <p>Open the <code>https://login.tailscale.com/a/...</code> URL that <code>tailscale up</code> prints. Sign in as <strong>hola@grillermo.com</strong>. That sends you through Pocket ID (id.grillermo.com), the same identity the macmini uses. The command returns once you're signed in.</p>
+  </li>
+  <li>
+    <h3>Admin console (only if it asks)</h3>
+    <p>If device approval is turned on for the tailnet, approve <strong>pc</strong> at <a href="https://login.tailscale.com/admin/machines">https://login.tailscale.com/admin/machines</a>. In the same place you can turn off key expiry for <code>pc</code> (⋯ → <em>Disable key expiry</em>). That way the PC won't drop off the tailnet every 180 days.</p>
+  </li>
+  <li>
+    <h3>Check it works</h3>
+    <div class="cmd"><pre><code>tailscale ip -4</code></pre><button type="button">Copy</button></div>
+    <div class="cmd"><pre><code>tailscale ping macmini</code></pre><button type="button">Copy</button></div>
+    <div class="cmd"><pre><code>curl -sS -o /dev/null -w '%{http_code}\n' http://100.113.180.3:4610/</code></pre><button type="button">Copy</button></div>
+    <p>The last one goes to the claudio inbox on the macmini over Tailscale. Any HTTP status code means the connection works.</p>
+  </li>
+</ol>
+
+<footer>Source: <code>docs/tailscale.md</code> and <code>tailscale-setup.linux.sh</code> in the <code>server</code> repo. Once the PC has joined, fill in its Tailscale IP in the table in <code>docs/tailscale.md</code>.</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.parentNode.querySelector('code').textContent;
+      function done(ok) {
+        btn.textContent = ok ? 'Copied' : 'Select';
+        btn.classList.toggle('copied', ok);
+        setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1600);
+      }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta); done(ok);
+      }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      } else { fallback(); }
+    });
+  });
+</script>
+</body>
+</html>
