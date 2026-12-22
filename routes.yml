@@ -91,6 +91,9 @@ tunnels:
       dev.grillermo.com: http://localhost:7080
       sheralo.chiq.me: http://localhost:8420
       my-apps.chiq.me: http://localhost:8097
+      daisolar-chat-relay.chiq.me:
+        service: http://localhost:4326
+        caddy: http://localhost:4325
   pc:
     id: abd3cbbe-02fc-4abc-ad3e-b938a693953e
     routes:
