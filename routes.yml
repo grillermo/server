@@ -94,6 +94,7 @@ tunnels:
       daisolar-chat-relay.chiq.me:
         service: http://localhost:4326
         caddy: http://localhost:4325
+      claudio-mcp.chiq.me: http://127.0.0.1:4620
   pc:
     id: abd3cbbe-02fc-4abc-ad3e-b938a693953e
     routes:
