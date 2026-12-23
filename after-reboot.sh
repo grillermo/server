@@ -37,6 +37,7 @@ SERVICES=(
     "twenty"
     "daisolar/cotizacion-generator"
     "daisolar/bot:./fake-daisolar-bot/serve"
+    "daisolar/bot/inbox-relay"
     "compras"
     "ventas-libres:./server/serve"
     "cal.diy"
