@@ -35,7 +35,7 @@ SERVICES=(
     "sota-llms"
     "chat-chiq-me"
     "twenty"
-    "daisolar/cotizacion-generator"
+    "daisolar-cotizaciones"
     "daisolar-bot:./fake-daisolar-bot/serve"
     "daisolar-chat-relay/inbox-relay"
     "compras"
