@@ -54,6 +54,7 @@ SERVICES=(
     "sheralo:./server/serve"
     "dev_grillermo_com"
     "claudio"
+    "tubehaus"
 )
 
 # Function to create and configure a tmux session
