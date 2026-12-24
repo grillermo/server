@@ -53,7 +53,6 @@ SERVICES=(
     "ipad-send"
     "sheralo:./server/serve"
     "dev_grillermo_com"
-    "claudio"
     "tubehaus"
 )
 
