@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly backup of the PC's SQLite databases
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# The PC may be off, or in Windows, at that hour: then run at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

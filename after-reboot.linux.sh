@@ -26,11 +26,17 @@
 # gpu-gate/serve runs this and then attaches the terminal to the session.
 #
 #   - runner: claudio-runner, which runs approved Claudio tasks as Claude
-#             sessions in tmux. It has no port and uses no VRAM; it polls the
-#             macmini's claudio-server (http://192.168.1.1:4610). After
-#             ~/c/claudio/activate builds a new one, restart it with
-#             `pkill -x claudio-runner`, wait for it to exit, and re-run this
-#             script. Task sessions survive: the new runner picks them up.
+#             sessions in tmux. It has no port and uses no VRAM; it polls
+#             claudio-server. After ~/c/claudio/activate builds a new one,
+#             restart it with `pkill -x claudio-runner`, wait for it to exit,
+#             and re-run this script. Task sessions survive: the new runner
+#             picks them up.
+#
+# In its own tmux session, "claudio", started by ~/c/claudio/serve (which
+# git-sync also runs on new code): claudio-server on 0.0.0.0:4610, for the LAN
+# and the tailnet only (no authentication), and claudio-mcp on 127.0.0.1:4620.
+# Skipped until the server's settings file is there: see
+# ~/c/claudio/docs/server-move.md.
 #
 #   pi   -> 127.0.0.1:8080  (gate) -> 127.0.0.1:8081  llama
 #   phone-> <lan>:8787      (gate) -> 127.0.0.1:8788  mema
@@ -58,6 +64,8 @@ TTS_ENV="$HOME/c/server/tts/.env"                    # provides TTS_AUTH_TOKEN
 ENHANCE_ENV="$HOME/c/simple-enhance/.env"            # provides ENHANCE_AUTH_TOKEN
 GATE_DIR="$HOME/c/server/gpu-gate"
 GATE_BIN="$GATE_DIR/gpu-gate"
+CLAUDIO_DIR="$HOME/c/claudio"
+CLAUDIO_HEALTH=http://127.0.0.1:4610/health
 RUNNER_BIN="$HOME/.local/bin/claudio-runner"         # built by ~/c/claudio/activate
 
 # start_pane/pane_for from the helper every ./serve uses, so ~/c/mema/serve
@@ -139,7 +147,20 @@ else
   ( cd "$HOME/c/simple-enhance" && ./serve ) || echo "after-reboot.linux: simple-enhance ./serve returned non-zero"
 fi
 
-# --- claudio-runner (no port; polls claudio-server on the macmini) ------------
+# --- claudio-server (4610 for the LAN and tailnet; claudio-mcp on loopback) ---
+# Started before the runner, which polls it. ./serve refuses a checkout with
+# half-done work, but that must not leave Claudio down after a boot: then start
+# the binaries built last. No settings file: the server has not moved here yet.
+if [ ! -f "$CLAUDIO_DIR/.env" ]; then
+  echo "after-reboot.linux: claudio-server is not set up here, skipping it"
+elif responding "$CLAUDIO_HEALTH"; then
+  echo "after-reboot.linux: claudio-server already serving, leaving it"
+else
+  echo "after-reboot.linux: starting claudio-server"
+  ( cd "$CLAUDIO_DIR" && { ./serve || ./serve --no-build; } ) || echo "after-reboot.linux: claudio ./serve returned non-zero"
+fi
+
+# --- claudio-runner (no port; polls claudio-server) ---------------------------
 # Built into ~/.local/bin by ~/c/claudio/activate. It has nothing to curl, so
 # "running" means the process exists, in this pane or anywhere else: two
 # runners on one machine would each fill their own slots. Its PATH reaches the

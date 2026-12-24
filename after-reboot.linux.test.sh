@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests the claudio-runner block of after-reboot.linux.sh and the pane
-# keep-list, on a private tmux server with a fake runner. Never touches the
-# real tmux server or the real claudio-runner.
+# Tests the claudio-server and claudio-runner blocks of after-reboot.linux.sh
+# and the pane keep-list, on a private tmux server with a fake runner and a fake
+# claudio checkout. Never touches the real tmux server, runner or server.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="${SCRIPT:-$HERE/after-reboot.linux.sh}"
@@ -14,7 +14,9 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: want [$2]
 
 bash -n "$SCRIPT" || exit 1
 
-# Only the runner block and the clean-up pipeline, cut out of the real script.
+# Only the claudio blocks and the clean-up pipeline, cut out of the real script.
+sed -n '/^# --- claudio-server /,/^fi$/p' "$SCRIPT" >"$TMP/server.sh"
+[ -s "$TMP/server.sh" ] || { echo "FAIL no claudio-server block in $SCRIPT"; exit 1; }
 sed -n '/^# --- claudio-runner /,/^fi$/p' "$SCRIPT" >"$TMP/block.sh"
 sed -n '/^tmux list-panes -t "=$SESSION:"/,/kill-pane/p' "$SCRIPT" >"$TMP/cleanup.sh"
 [ -s "$TMP/block.sh" ] || { echo "FAIL no claudio-runner block in $SCRIPT"; exit 1; }
@@ -48,6 +50,35 @@ run_block() { # shellcheck source=/dev/null
 }
 runner_panes() { tmux list-panes -s -t "=$SESSION" -F '#{@serve-title}' | grep -c '^runner$'; }
 wait_pid() { for _ in $(seq 1 50); do [ -s "$TMP/pid" ] && return 0; sleep 0.1; done; return 1; }
+
+# claudio-server: a fake checkout whose ./serve records its arguments, and fails
+# a normal start while $TMP/dirty exists.
+CLAUDIO_DIR="$TMP/claudio"
+CLAUDIO_HEALTH=http://unused.invalid
+mkdir "$CLAUDIO_DIR"
+cat >"$CLAUDIO_DIR/serve" <<EOF
+#!/bin/sh
+echo "serve \$1" >>"$TMP/served"
+[ -n "\$1" ] || [ ! -f "$TMP/dirty" ]
+EOF
+chmod +x "$CLAUDIO_DIR/serve"
+server_up=1 # an exit status: 1 is down
+responding() { [ "$1" = "$CLAUDIO_HEALTH" ] && return "$server_up"; }
+served() { # run the block, print its ./serve calls
+  : >"$TMP/served"
+  # shellcheck source=/dev/null
+  . "$TMP/server.sh" >/dev/null
+  tr '\n' ',' <"$TMP/served"
+}
+check "claudio-server: not moved here, not started" "" "$(served)"
+touch "$CLAUDIO_DIR/.env"
+check "claudio-server: started when down" "serve ," "$(served)"
+touch "$TMP/dirty"
+check "claudio-server: a refused start falls back to the last build" "serve ,serve --no-build," "$(served)"
+server_up=0
+check "claudio-server: a healthy one is left alone" "" "$(served)"
+check "claudio-server comes before the runner" "server runner " \
+  "$(sed -n 's/^# --- claudio-\([a-z]*\) .*/\1/p' "$SCRIPT" | tr '\n' ' ')"
 
 RUNNER_BIN="$TMP/bin/absent"
 run_block >"$TMP/out"

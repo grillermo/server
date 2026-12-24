@@ -7,7 +7,7 @@ One tailnet, signed in as `hola@grillermo.com` (custom OIDC through Pocket ID,
 |-----------|-----------------|------------------|
 | macmini   | 100.113.180.3   | Tailscale.app; Caddy serves claudio on `100.113.180.3:4610` |
 | immunemac | 100.88.158.109  | Tailscale.app |
-| PC-linux  | (after setup)   | `./tailscale-setup.linux.sh` |
+| PC-linux  | 100.88.253.119  | `./tailscale-setup.linux.sh`; will serve claudio (`~/c/claudio/docs/server-move.md`) |
 
 ## PC-linux
 

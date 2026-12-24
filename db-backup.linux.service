@@ -1,0 +1,6 @@
+[Unit]
+Description=Back up the PC's SQLite databases (local archive + S3)
+
+[Service]
+Type=oneshot
+ExecStart=%h/c/server/backup-databases.linux.sh
