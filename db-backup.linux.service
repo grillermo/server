@@ -1,5 +1,5 @@
 [Unit]
-Description=Back up the PC's SQLite databases (local archive + S3)
+Description=Back up the PC's SQLite databases (local archive + copy on the macmini)
 
 [Service]
 Type=oneshot

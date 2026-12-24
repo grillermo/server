@@ -1,8 +1,9 @@
 [Unit]
-Description=Nightly backup of the PC's SQLite databases
+Description=Back up the PC's SQLite databases
 
 [Timer]
-OnCalendar=*-*-* 03:30:00
+# Every 6 hours; the 02:30 run is just before the macmini's own backup at 03:00.
+OnCalendar=*-*-* 02,08,14,20:30:00
 # The PC may be off, or in Windows, at that hour: then run at the next boot.
 Persistent=true
 

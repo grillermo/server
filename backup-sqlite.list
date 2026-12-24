@@ -6,7 +6,6 @@ ai-job-search/jobs-site/data/searches.db
 awh/errors.sqlite3
 chat-chiq-me/data/webui.db
 chat-chiq-me/data/vector_db/chroma.sqlite3
-claudio/data/claudio.db
 compras/data/compras.db
 compras/data/purchases.db
 daisolar-cotizaciones/storage/quotes.db
@@ -29,7 +28,11 @@ songfind/lyrics.db
 songfind/sessions.db
 ventas-libres/data/ventas.db
 
+# From the PC, which sends a copy every 6 hours (backup-databases.linux.sh)
+../backups/pc-databases/claudio__data__claudio.db
+
 # Not backed up
+!claudio/data/claudio.db           # frozen on 2026-12-24, when the server moved to the PC
 !readitsoon/storage/*.sqlite3      # dev/test only; production is in Postgres
 !sota-llms/codex/*                 # headless CLI state, not app data
 !japanese-walking/ios/*            # Xcode build artifacts

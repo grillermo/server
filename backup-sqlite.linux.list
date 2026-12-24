@@ -1,4 +1,4 @@
-# SQLite databases on the PC, backed up nightly by backup-databases.linux.sh. Paths are
+# SQLite databases on the PC, backed up by backup-databases.linux.sh. Paths are
 # relative to ~/c. The macmini's own list is backup-sqlite.list.
 
 claudio/data/claudio.db

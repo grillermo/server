@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Nightly backup of the live SQLite databases on the PC, run by db-backup.linux.timer. The
-# small counterpart of backup-databases, which the macmini runs (Postgres, uploads and all).
+# Backup of the live SQLite databases on the PC, run several times a day by
+# db-backup.linux.timer. The PC holds no AWS credentials: it sends the copies to the macmini,
+# whose own nightly backup-databases puts them in its archive and uploads that to S3 (they are
+# listed in backup-sqlite.list).
 #
 # Every file listed in backup-sqlite.linux.list is copied with sqlite3 .backup (safe while
 # the server writes) and checked with PRAGMA quick_check. The archive is kept in
-# ~/backups/databases (last 7) and uploaded to the macmini backups' S3 prefix, but only
-# after a probe proves that prefix is not anonymously readable. Any failure, a listed file
-# that is missing included, sends an ntfy notification and exits 1.
+# ~/backups/databases (one per day, last 7), and each copy goes to the macmini's
+# ~/backups/pc-databases, where it replaces the previous one only once its checksum matches.
+# Any failure, a listed file that is missing included, sends an ntfy notification and exits 1.
 #
-#   ./backup-databases.linux.sh              full run
-#   NO_UPLOAD=1 ./backup-databases.linux.sh  skip S3, keep the local archive
+#   ./backup-databases.linux.sh            full run
+#   NO_SEND=1 ./backup-databases.linux.sh  keep the local archive, send nothing
 #
-# Install (once, on the PC; needs AWS credentials in ~/.aws for the upload):
+# Install (once, on the PC):
 #   systemctl --user link ~/c/server/db-backup.linux.service
 #   systemctl --user enable --now ~/c/server/db-backup.linux.timer
 # Restore one: stop its server, extract the archive, move the live .db, .db-wal and .db-shm
@@ -24,8 +26,8 @@ LIST="${LIST:-$HERE/backup-sqlite.linux.list}"
 LOCAL_DIR="${LOCAL_DIR:-$HOME/backups/databases}"
 NTFY="${NTFY:-$HOME/c/agents-configs/bin/ntfy_machines.sh}"
 KEEP_LOCAL=7
-BUCKET="guillermo-public"
-PREFIX="mac-mini-postgres-databases"
+DEST_HOST="macmini"
+DEST_DIR="backups/pc-databases" # relative to the macmini's home
 
 fail() {
   trap - ERR
@@ -63,22 +65,20 @@ echo "archive: $archive ($((size / 1024)) KB)"
 # shellcheck disable=SC2012  # names are fixed-format, ls -t is fine
 ls -1t "$LOCAL_DIR"/pc-dbs-*.tar.gz | tail -n +$((KEEP_LOCAL + 1)) | xargs -r rm -f --
 
-if [ "${NO_UPLOAD:-}" = 1 ]; then
-  echo "NO_UPLOAD=1, skipping S3"
+remote() { ssh -o BatchMode=yes -o ConnectTimeout=15 "$DEST_HOST" "$1"; }
+if [ "${NO_SEND:-}" = 1 ]; then
+  echo "NO_SEND=1, not sending to $DEST_HOST"
 else
-  aws sts get-caller-identity >/dev/null 2>&1 ||
-    fail "no working AWS credentials, so no off-site copy. Local copy kept at $archive"
-  # Refuse to upload into a prefix anyone can read.
-  probe="$PREFIX/.public-probe-pc"
-  echo probe | aws s3 cp - "s3://$BUCKET/$probe" --only-show-errors
-  code="$(curl -s -o /dev/null -w '%{http_code}' "https://$BUCKET.s3.amazonaws.com/$probe")"
-  aws s3 rm "s3://$BUCKET/$probe" --only-show-errors
-  [ "$code" = 403 ] || fail "s3://$BUCKET/$PREFIX/ is publicly readable (HTTP $code), not uploading. Local copy kept at $archive"
-  key="$PREFIX/$(basename "$archive")"
-  aws s3 cp "$archive" "s3://$BUCKET/$key" --only-show-errors
-  remote_size="$(aws s3api head-object --bucket "$BUCKET" --key "$key" --query ContentLength --output text)"
-  [ "$remote_size" = "$size" ] || fail "S3 size mismatch for $key: local $size, remote $remote_size"
-  echo "$(date '+%F %T') uploaded s3://$BUCKET/$key"
+  for copy in "$work"/sqlite/*; do
+    name="$(basename "$copy")"
+    dest="$DEST_DIR/$name"
+    want="$(sha256sum "$copy" | cut -d' ' -f1)"
+    got="$(remote "umask 077; mkdir -p '$DEST_DIR' && cat >'$dest.partial' && shasum -a 256 '$dest.partial'" <"$copy" | cut -d' ' -f1)" ||
+      fail "could not send $name to $DEST_HOST. Local copy kept at $archive"
+    [ "$got" = "$want" ] || fail "$name reached $DEST_HOST damaged. Local copy kept at $archive"
+    remote "mv '$dest.partial' '$dest'" </dev/null || fail "could not put $name in place on $DEST_HOST"
+    echo "$(date '+%F %T') sent $DEST_HOST:$dest"
+  done
 fi
 
 [ "${#missing[@]}" -eq 0 ] || fail "backed up the rest, but these are gone; fix backup-sqlite.linux.list: ${missing[*]}"
