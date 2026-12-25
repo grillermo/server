@@ -8,8 +8,9 @@ chat-chiq-me/data/webui.db
 chat-chiq-me/data/vector_db/chroma.sqlite3
 compras/data/compras.db
 compras/data/purchases.db
-daisolar-cotizaciones/storage/quotes.db
 daisolar-bot/fake-daisolar-bot/data/d1.sqlite
+daisolar-chat-relay/inbox-relay/data/devices.sqlite
+daisolar-cotizaciones/storage/quotes.db
 dev_grillermo_com/data/blog.db
 ebooks/metadata.db
 music-upkeep/data/navidrome.db
