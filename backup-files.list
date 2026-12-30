@@ -4,3 +4,4 @@
 
 daisolar-chat-relay/inbox-relay/data/template-media   # message template media files
 dev_grillermo_com/uploads     # images uploaded in blogllermo's editor
+blog_grillermo_com/uploads      # WordPress-era images and images uploaded in blogllermo's editor

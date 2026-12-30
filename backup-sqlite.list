@@ -4,6 +4,7 @@
 
 ai-job-search/jobs-site/data/searches.db
 awh/errors.sqlite3
+blog_grillermo_com/data/blog.db
 chat-chiq-me/data/webui.db
 chat-chiq-me/data/vector_db/chroma.sqlite3
 compras/data/compras.db
