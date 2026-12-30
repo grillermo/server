@@ -561,6 +561,31 @@
 	}
 }
 
+# blog.grillermo.com — the Cloudflare tunnel points at :4330 (once switched from
+# Node's :4321). Go app in ~/c/blog_grillermo_com on :4331 (tmux session
+# blog_grillermo_com, pane web); git-sync runs ./activate to rebuild and restart it.
+:4330 {
+	encode zstd gzip
+
+	@blocked {
+		path_regexp \.(php|aspx|asp|jsp|cgi)$
+		path /wp-admin* /wp-login.php /xmlrpc.php
+	}
+	# WordPress-era images (in git) and images uploaded in the editor, straight
+	# from disk. Neither ever changes under its name: cache for good.
+	handle_path /uploads/* {
+		root * /Users/grillermo/c/blog_grillermo_com/uploads
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	handle {
+		respond @blocked "Not Found" 404
+		reverse_proxy localhost:4331
+	}
+}
+
 # elisa — "Elisa aprende música" (~/c/bbsharp, deployed with `make deploy`). bluey.chiq.me points at :8096.
 :8096 {
 	root * /Users/grillermo/c/elisa-www
