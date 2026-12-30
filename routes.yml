@@ -42,7 +42,7 @@ tunnels:
       rulinky.chiq.me: http://localhost:3002
       readitsoon.app: http://localhost:4000
       grillermo.com: http://localhost:80
-      blog.grillermo.com: http://localhost:4321
+      blog.grillermo.com: http://localhost:4330
       yoto_uploader.chiq.me: http://localhost:3200
       videos.chiq.me: http://localhost:3050
       yosubee.chiq.me: http://localhost:3200
