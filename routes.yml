@@ -9,6 +9,7 @@
 #         host: http://localhost:3000        Cloudflare -> localhost:3000
 #         host:
 #           service: http://localhost:8080   Cloudflare -> localhost:8080 ...
+#           app: my-app                      the folder under ~/c that serves it, or none
 #           caddy: http://localhost:8081     ... a generated Caddy block -> localhost:8081
 #           note: anything                   kept across rewrites (comments are not)
 #
@@ -33,74 +34,200 @@ tunnels:
     id: 744662cd-00b3-4fcb-a278-b66ee1111d5e
     caddy: true
     routes:
-      eslabony.chiq.me: http://localhost:3002
-      plex.chiq.me: http://localhost:32400
-      serve.chiq.me: http://localhost:8009
-      auto-email-classifier.chiq.me: http://localhost:3000
-      labs.chiq.me: http://localhost:3009
-      books.chiq.me: http://localhost:3011
-      rulinky.chiq.me: http://localhost:3002
-      readitsoon.app: http://localhost:4000
-      grillermo.com: http://localhost:80
-      blog.grillermo.com: http://localhost:4330
-      yoto_uploader.chiq.me: http://localhost:3200
-      videos.chiq.me: http://localhost:3050
-      yosubee.chiq.me: http://localhost:3200
-      awh.chiq.me: http://localhost:3060
-      files.chiq.me: http://localhost:33333
-      patatatube.chiq.me: http://localhost:3050
-      yosubee.com: http://localhost:3200
-      whatsapp.chiq.me: http://localhost:3080
-      bank-app-parser.chiq.me: http://localhost:4030
-      torlink.chiq.me: http://127.0.0.1:5173
-      comunidad.antesis.com.mx: http://localhost:4020
-      ntfy.chiq.me: http://localhost:5333
-      my-claude-usage.chiq.me: http://localhost:5001
-      comunidad-antesis.chiq.me: http://localhost:4025
-      files.grillermo.com: http://localhost:33334
-      cal.grillermo.com: http://localhost:3020
-      ipad-send.chiq.me: http://localhost:7777
-      staging.grillermo.com: http://localhost:6633
-      boton-de-panico.grillermo.com: http://localhost:4050
-      git-sync.grillermo.com: http://localhost:7070
-      f.chiq.me: http://localhost:33333
-      var.chiq.me: http://127.0.0.1:9998
-      bluey.chiq.me: http://localhost:8096
-      machines.chiq.me: http://localhost:5320
-      news.chiq.me: http://localhost:33842
-      music.chiq.me: http://localhost:4533
-      insultos-argentinos.grillermo.com: http://localhost:6640
-      chat.chiq.me: http://localhost:8090
-      sota-llms.chiq.me: http://localhost:8091
-      compras.chiq.me: http://localhost:4031
-      articles.chiq.me: http://localhost:8787
-      ventas.chiq.me: http://localhost:8093
-      smash.chiq.me: http://localhost:6650
-      daisolar-cotizaciones.grillermo.com: http://localhost:3080
-      daisolar-bot.chiq.me: http://127.0.0.1:4311
-      hidpad.chiq.me: http://localhost:19481
+      eslabony.chiq.me:
+        service: http://localhost:3002
+        app: rulinky
+      plex.chiq.me:
+        service: http://localhost:32400
+        app: none
+      serve.chiq.me:
+        service: http://localhost:8009
+        app: serve-html-markdown
+      auto-email-classifier.chiq.me:
+        service: http://localhost:3000
+        app: auto-email-classifier
+      labs.chiq.me:
+        service: http://localhost:3009
+        app: labs
+      books.chiq.me:
+        service: http://localhost:3011
+        app: ebooks
+      rulinky.chiq.me:
+        service: http://localhost:3002
+        app: rulinky
+      readitsoon.app:
+        service: http://localhost:4000
+        app: readitsoon
+      grillermo.com:
+        service: http://localhost:80
+        app: grillermo_com
+      blog.grillermo.com:
+        service: http://localhost:4330
+        app: blog_grillermo_com
+      yoto_uploader.chiq.me:
+        service: http://localhost:3200
+        app: yosubee
+      videos.chiq.me:
+        service: http://localhost:3050
+        app: patatatube
+      yosubee.chiq.me:
+        service: http://localhost:3200
+        app: yosubee
+      awh.chiq.me:
+        service: http://localhost:3060
+        app: awh
+      files.chiq.me:
+        service: http://localhost:33333
+        app: file_server
+      patatatube.chiq.me:
+        service: http://localhost:3050
+        app: patatatube
+      yosubee.com:
+        service: http://localhost:3200
+        app: yosubee
+      whatsapp.chiq.me:
+        service: http://localhost:3080
+        app: daisolar-cotizaciones
+      bank-app-parser.chiq.me:
+        service: http://localhost:4030
+        app: bank-app-parser
+      torlink.chiq.me:
+        service: http://127.0.0.1:5173
+        app: none
+      comunidad.antesis.com.mx:
+        service: http://localhost:4020
+        app: comunidad-antesis
+      ntfy.chiq.me:
+        service: http://localhost:5333
+        app: ntfyllermo
+      my-claude-usage.chiq.me:
+        service: http://localhost:5001
+        app: my-claude-usage
+      comunidad-antesis.chiq.me:
+        service: http://localhost:4025
+        app: none
+      files.grillermo.com:
+        service: http://localhost:33334
+        app: file_server
+      cal.grillermo.com:
+        service: http://localhost:3020
+        app: none
+      ipad-send.chiq.me:
+        service: http://localhost:7777
+        app: ipad-send
+      staging.grillermo.com:
+        service: http://localhost:6633
+        app: none
+      boton-de-panico.grillermo.com:
+        service: http://localhost:4050
+        app: ayuyo
+      git-sync.grillermo.com:
+        service: http://localhost:7070
+        app: git-sync
+      f.chiq.me:
+        service: http://localhost:33333
+        app: file_server
+      var.chiq.me:
+        service: http://127.0.0.1:9998
+        app: none
+      bluey.chiq.me:
+        service: http://localhost:8096
+        app: elisa-www
+      machines.chiq.me:
+        service: http://localhost:5320
+        app: my-machines-monitor
+      news.chiq.me:
+        service: http://localhost:33842
+        app: none
+      music.chiq.me:
+        service: http://localhost:4533
+        app: music-upkeep
+      insultos-argentinos.grillermo.com:
+        service: http://localhost:6640
+        app: insultos-argentinos
+      chat.chiq.me:
+        service: http://localhost:8090
+        app: chat-chiq-me
+      sota-llms.chiq.me:
+        service: http://localhost:8091
+        app: sota-llms
+      compras.chiq.me:
+        service: http://localhost:4031
+        app: compras
+      articles.chiq.me:
+        service: http://localhost:8787
+        app: my-articles
+      ventas.chiq.me:
+        service: http://localhost:8093
+        app: ventas-libres
+      smash.chiq.me:
+        service: http://localhost:6650
+        app: patata-smash
+      daisolar-cotizaciones.grillermo.com:
+        service: http://localhost:3080
+        app: daisolar-cotizaciones
+      daisolar-bot.chiq.me:
+        service: http://127.0.0.1:4311
+        app: daisolar-bot
+      hidpad.chiq.me:
+        service: http://localhost:19481
+        app: hidpad
       daisolar-crm.grillermo.com:
         service: http://localhost:3070
+        app: twenty
         caddy: http://localhost:3072
-      id.grillermo.com: http://localhost:1411
-      devin.grillermo.com: http://localhost:4040
-      draw.chiq.me: http://localhost:19450
-      telegram-bot.chiq.me: http://localhost:3073
-      jobs.chiq.me: http://localhost:6660
-      media.chiq.me: http://127.0.0.1:8095
-      dev.grillermo.com: http://localhost:7080
-      sheralo.chiq.me: http://localhost:8420
-      my-apps.chiq.me: http://localhost:8097
+      id.grillermo.com:
+        service: http://localhost:1411
+        app: none
+      devin.grillermo.com:
+        service: http://localhost:4040
+        app: devin
+      draw.chiq.me:
+        service: http://localhost:19450
+        app: claude-draw
+      telegram-bot.chiq.me:
+        service: http://localhost:3073
+        app: telegram-bot
+      jobs.chiq.me:
+        service: http://localhost:6660
+        app: ai-job-search
+      media.chiq.me:
+        service: http://127.0.0.1:8095
+        app: media-server
+      dev.grillermo.com:
+        service: http://localhost:7080
+        app: dev_grillermo_com
+      sheralo.chiq.me:
+        service: http://localhost:8420
+        app: sheralo
+      my-apps.chiq.me:
+        service: http://localhost:8097
+        app: words
       daisolar-chat-relay.chiq.me:
         service: http://localhost:4326
+        app: daisolar-chat-relay
         caddy: http://localhost:4325
-      tubehaus.chiq.me: http://127.0.0.1:4630
+      tubehaus.chiq.me:
+        service: http://127.0.0.1:4630
+        app: tubehaus
   pc:
     id: abd3cbbe-02fc-4abc-ad3e-b938a693953e
     routes:
-      simple-enhance.chiq.me: http://localhost:7000
-      llm.chiq.me: http://localhost:8080
-      mema.chiq.me: http://localhost:8787
-      tts.chiq.me: http://localhost:8795
-      claudio.chiq.me: http://localhost:3040
-      claudio-mcp.chiq.me: http://127.0.0.1:4620
+      simple-enhance.chiq.me:
+        service: http://localhost:7000
+        app: simple-enhance
+      llm.chiq.me:
+        service: http://localhost:8080
+        app: server
+      mema.chiq.me:
+        service: http://localhost:8787
+        app: mema
+      tts.chiq.me:
+        service: http://localhost:8795
+        app: server
+      claudio.chiq.me:
+        service: http://localhost:3040
+        app: claudio
+      claudio-mcp.chiq.me:
+        service: http://127.0.0.1:4620
+        app: claudio
