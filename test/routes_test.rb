@@ -253,6 +253,66 @@ class RoutesTest < Minitest::Test
     assert_equal({ "service" => "http://localhost:8080", "caddy" => "http://localhost:8081", "note" => "my thing" }, registry.tunnel("macmini").routes["sub.grillermo.com"])
   end
 
+  # The route of a host whose `app:` was written by hand.
+  def give_app(host, line, app)
+    File.write(ENV["ROUTES_FILE"], File.read(ENV["ROUTES_FILE"]).sub("      #{host}: #{line}\n", "      #{host}:\n        service: #{line}\n        app: #{app}\n"))
+  end
+
+  def app_of(host) = registry.owner(host).routes[host]["app"]
+
+  def test_app_never_reaches_cloudflare_or_caddy
+    before = caddyfile
+    give_app("cal.grillermo.com", "http://localhost:3020", "none")
+    assert_includes run!("sync"), "Everything already matches"
+    assert_empty @api.calls
+    assert_equal before, caddyfile
+  end
+
+  def test_app_survives_create_modify_delete_and_pull
+    give_app("cal.grillermo.com", "http://localhost:3020", "cal.diy")
+    run!("create", "new.chiq.me", "8081")
+    assert_equal "cal.diy", app_of("cal.grillermo.com")
+    run!("modify", "cal.grillermo.com", "3022")
+    assert_equal "cal.diy", app_of("cal.grillermo.com")
+    run!("modify", "cal.grillermo.com", "3022", "--caddy", "3030")
+    assert_equal "cal.diy", app_of("cal.grillermo.com")
+    run!("delete", "new.chiq.me")
+    assert_equal "cal.diy", app_of("cal.grillermo.com")
+    run!("pull")
+    assert_equal({ "service" => "http://localhost:3030", "app" => "cal.diy", "caddy" => "http://localhost:3022" },
+                 registry.owner("cal.grillermo.com").routes["cal.grillermo.com"])
+    run!("modify", "cal.grillermo.com", "3022", "--no-caddy", "--tunnel", "pc")
+    assert_equal "cal.diy", app_of("cal.grillermo.com")
+    assert_equal "pc", registry.owner("cal.grillermo.com").name
+  end
+
+  def test_pull_keeps_app_when_the_port_changed_in_the_dashboard
+    give_app("cal.grillermo.com", "http://localhost:3020", "cal.diy")
+    @api.configs["mini"]["ingress"][0]["service"] = "http://localhost:3999"
+    run!("pull")
+    assert_equal({ "service" => "http://localhost:3999", "app" => "cal.diy" }, registry.tunnel("macmini").routes["cal.grillermo.com"])
+  end
+
+  def test_create_and_modify_set_app
+    run!("create", "new.chiq.me", "8081", "--app", "new-app")
+    assert_includes File.read(ENV["ROUTES_FILE"]), "      new.chiq.me:\n        service: http://localhost:8081\n        app: new-app\n"
+    assert_includes run!("modify", "new.chiq.me", "8081", "--app", "none"), "Everything already matches"
+    assert_equal "none", app_of("new.chiq.me")
+  end
+
+  def test_app_must_be_a_folder_name
+    error = assert_raises(Routes::Error) { run!("create", "new.chiq.me", "8081", "--app", "../etc") }
+    assert_match(/new.chiq.me: app must be the name of a folder/, error.message)
+    assert_nil registry.owner("new.chiq.me")
+    assert_empty @api.calls
+
+    ["", "~/c/cal", "[a, b]", "true"].each do |bad|
+      give_app("cal.grillermo.com", "http://localhost:3020", bad)
+      assert_raises(Routes::Error, bad.inspect) { registry }
+      File.write(ENV["ROUTES_FILE"], File.read(ENV["ROUTES_FILE"]).sub("      cal.grillermo.com:\n        service: http://localhost:3020\n        app: #{bad}\n", "      cal.grillermo.com: http://localhost:3020\n"))
+    end
+  end
+
   def test_create_refuses_a_port_another_host_on_the_tunnel_uses
     error = assert_raises(Routes::Error) { run!("create", "dup.chiq.me", "3500") }
     assert_match(/:3500 is already used by rulinky.grillermo.com/, error.message)

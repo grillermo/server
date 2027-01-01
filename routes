@@ -7,8 +7,8 @@
 #
 #   ./routes pull                   write routes.yml from what Cloudflare has now
 #   ./routes sync [--dry-run]       make Cloudflare match routes.yml
-#   ./routes create HOST URL [--tunnel NAME] [--caddy PORT] [--share-port]
-#   ./routes modify HOST URL [--tunnel NAME] [--caddy PORT | --no-caddy] [--share-port]
+#   ./routes create HOST URL [--app NAME] [--tunnel NAME] [--caddy PORT] [--share-port]
+#   ./routes modify HOST URL [--app NAME] [--tunnel NAME] [--caddy PORT | --no-caddy] [--share-port]
 #   ./routes delete|remove HOST
 #   ./routes list
 #
@@ -21,6 +21,10 @@
 # caddy:) that another host on the same tunnel already uses, since two apps
 # can't listen on one port. --share-port allows it for a deliberate alias
 # (f.chiq.me and files.chiq.me both on :33333).
+#
+# --app NAME records which folder under ~/c serves the host, or none for
+# third-party apps and staging copies. It stays in routes.yml, for the App
+# updates loop in Claudio; Cloudflare and Caddy never see it.
 #
 # sync is a full reconcile of every tunnel in routes.yml, in this order:
 #   1. Caddy: a route with `caddy:` (allowed only on the tunnel marked
@@ -167,7 +171,8 @@ module Routes
 
   # routes.yml: every tunnel's published application routes, one per hostname.
   class Registry
-    ROUTE_KEYS = %w[service caddy path note originRequest].freeze
+    ROUTE_KEYS = %w[service app caddy path note originRequest].freeze
+    APP_PATTERN = /\A[A-Za-z0-9][\w.-]*\z/.freeze
     TUNNEL_KEYS = %w[id caddy catch_all routes].freeze
     HEADER = <<~YAML
       # Published application routes of the account's Cloudflare tunnels.
@@ -181,6 +186,7 @@ module Routes
       #         host: http://localhost:3000        Cloudflare -> localhost:3000
       #         host:
       #           service: http://localhost:8080   Cloudflare -> localhost:8080 ...
+      #           app: my-app                      the folder under ~/c that serves it, or none
       #           caddy: http://localhost:8081     ... a generated Caddy block -> localhost:8081
       #           note: anything                   kept across rewrites (comments are not)
       #
@@ -232,9 +238,17 @@ module Routes
         raise Error, "#{path}: #{host} has unknown keys: #{unknown.join(', ')}" unless unknown.empty?
         raise Error, "#{path}: #{host} is listed twice" if routes.key?(host)
 
+        check_app(host, route["app"]) if route.key?("app")
+
         routes[host] = route
       end
       routes
+    end
+
+    def self.check_app(host, app)
+      return if app.is_a?(String) && app.match?(APP_PATTERN)
+
+      raise Error, "#{host}: app must be the name of a folder under ~/c, or none (got #{app.inspect})"
     end
 
     # Routes from a tunnel's remote config. Raises on shapes this file can't
@@ -323,7 +337,7 @@ module Routes
       return ["      #{scalar(host)}: #{scalar(route['service'])}"] if route.keys == ["service"]
 
       lines = ["      #{scalar(host)}:"]
-      %w[service caddy path note].each { |key| lines << "        #{key}: #{scalar(route[key])}" if route[key] }
+      %w[service app caddy path note].each { |key| lines << "        #{key}: #{scalar(route[key])}" if route[key] }
       if route["originRequest"]
         dumped = YAML.dump("originRequest" => route["originRequest"]).sub(/\A---\n/, "")
         dumped.each_line { |line| lines << "        #{line.chomp}" }
@@ -606,10 +620,11 @@ module Routes
     end
 
     def run
-      opts = { dry_run: false, caddy: nil, no_caddy: false, tunnel: nil, share_port: false }
+      opts = { dry_run: false, app: nil, caddy: nil, no_caddy: false, tunnel: nil, share_port: false }
       parser = OptionParser.new do |o|
         o.banner = USAGE
         o.on("--dry-run") { opts[:dry_run] = true }
+        o.on("--app NAME") { |name| opts[:app] = name }
         o.on("--caddy PORT", Integer) { |port| opts[:caddy] = port }
         o.on("--no-caddy") { opts[:no_caddy] = true }
         o.on("--tunnel NAME") { |name| opts[:tunnel] = name }
@@ -700,14 +715,14 @@ module Routes
       end
     end
 
-    # caddy: and note: exist only in routes.yml; keep them across a pull.
+    # app:, caddy: and note: exist only in routes.yml; keep them across a pull.
     def keep_local_fields(registry)
       return unless File.exist?(REGISTRY)
 
       old = begin
         Registry.load(REGISTRY)
       rescue Error => e
-        @out.puts "! not keeping caddy:/note: from the current routes.yml: #{e.message}"
+        @out.puts "! not keeping app:/caddy:/note: from the current routes.yml: #{e.message}"
         return
       end
       old.tunnels.each_value do |old_tunnel|
@@ -716,6 +731,7 @@ module Routes
         old_tunnel.routes.each do |host, old_route|
           route = tunnel.routes[host] or next
           route["caddy"] = old_route["caddy"] if old_route["caddy"] && old_route["service"] == route["service"]
+          route["app"] = old_route["app"] if old_route["app"]
           route["note"] = old_route["note"] if old_route["note"]
         end
       end
@@ -733,7 +749,7 @@ module Routes
       end
     end
 
-    def create(host, url, caddy:, tunnel:, dry_run:, share_port:)
+    def create(host, url, app:, caddy:, tunnel:, dry_run:, share_port:)
       host = Routes.normalize_host(host)
       url = Routes.normalize_url(url)
       registry = Registry.load(REGISTRY)
@@ -742,6 +758,7 @@ module Routes
 
       target = tunnel ? registry.tunnel(tunnel) : local_tunnel(registry)
       route = caddy ? { "service" => "http://localhost:#{caddy}", "caddy" => url } : { "service" => url }
+      set_app(host, route, app)
       check_ports(target, host, route, {}) unless share_port
       target.routes[host] = route
       sync(registry, dry_run: dry_run, save: true)
@@ -750,7 +767,7 @@ module Routes
     # With caddy: in front, URL is the new upstream behind Caddy; otherwise it
     # is where Cloudflare points. --caddy PORT puts Caddy in front (or moves
     # it), --no-caddy takes it out, --tunnel moves the route to that tunnel.
-    def modify(host, url, caddy:, no_caddy:, tunnel:, dry_run:, share_port:)
+    def modify(host, url, app:, caddy:, no_caddy:, tunnel:, dry_run:, share_port:)
       host = Routes.normalize_host(host)
       url = Routes.normalize_url(url)
       raise Error, "--caddy and --no-caddy together make no sense" if caddy && no_caddy
@@ -769,6 +786,7 @@ module Routes
       else
         route["service"] = url
       end
+      set_app(host, route, app)
       target = tunnel ? registry.tunnel(tunnel) : owner
       check_ports(target, host, route, target == owner ? owner.routes[host] : {}) unless share_port
       if target == owner
@@ -778,6 +796,13 @@ module Routes
         target.routes[host] = route
       end
       sync(registry, dry_run: dry_run, save: true)
+    end
+
+    def set_app(host, route, app)
+      return unless app
+
+      Registry.check_app(host, app)
+      route["app"] = app
     end
 
     def delete(host, dry_run:)
