@@ -348,7 +348,14 @@ module Routes
     def scalar(value)
       string = value.to_s
       plain = string.match?(%r{\A[A-Za-z0-9][\w.:/@+-]*\z}) && !string.match?(/\A(true|false|yes|no|on|off|null|~|[\d.]+)\z/i)
-      plain ? string : string.to_json
+      plain && loads_as_itself?(string) ? string : string.to_json
+    end
+
+    # YAML reads some plain strings as numbers or dates: 1_000, 0x1F, 2027-01-01.
+    def loads_as_itself?(string)
+      YAML.safe_load("k: #{string}") == { "k" => string }
+    rescue Psych::Exception
+      false
     end
   end
 

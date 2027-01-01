@@ -300,6 +300,14 @@ class RoutesTest < Minitest::Test
     assert_equal "none", app_of("new.chiq.me")
   end
 
+  def test_app_that_looks_like_another_yaml_type_stays_a_string
+    %w[1_000 0x1F 0b1 2027-01-01].each do |name|
+      run!("create", "new.chiq.me", "8081", "--app", name)
+      assert_equal name, app_of("new.chiq.me")
+      run!("delete", "new.chiq.me")
+    end
+  end
+
   def test_app_must_be_a_folder_name
     error = assert_raises(Routes::Error) { run!("create", "new.chiq.me", "8081", "--app", "../etc") }
     assert_match(/new.chiq.me: app must be the name of a folder/, error.message)
