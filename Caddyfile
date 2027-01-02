@@ -11,8 +11,9 @@
 #
 # The matcher is one expression on purpose: in a { } block, path and
 # path_regexp would both have to match. It is a handle, so it runs before each
-# site's catch-all handle, respond, reverse_proxy and file_server, whatever the
-# order they are written in. Paths the apps really use are never trapped.
+# site's catch-all handle, respond, reverse_proxy and file_server. Between it
+# and a handle with its own matcher the order counts: import it first in each
+# site. Paths the apps really use are never trapped.
 (tarpit) {
 	@tarpit `(
 		path('/sys-portal', '/sys-portal/*', '/wp-admin*', '/.env', '/.env.*', '/.git', '/.git/*', '/phpmyadmin*', '/backup.sql', '/actuator*')
