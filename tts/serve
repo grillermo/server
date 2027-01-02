@@ -20,7 +20,9 @@ SERVICE=tts
 PORT=8791
 mkdir -p voices
 
+# The models are public, so don't send the machine's Hugging Face login: once
+# that token expires, Hugging Face answers 401 and the model doesn't load.
 serve_pane tts "$PORT" \
-  "bash -c 'set -a; . ./.env; set +a; exec .venv/bin/uvicorn server:app --host 127.0.0.1 --port $PORT'" \
+  "bash -c 'set -a; . ./.env; set +a; export HF_HUB_DISABLE_IMPLICIT_TOKEN=1; exec .venv/bin/uvicorn server:app --host 127.0.0.1 --port $PORT'" \
   /v1/health
 serve_attach
