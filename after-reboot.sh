@@ -42,7 +42,8 @@ SERVICES=(
     "ventas-libres:./server/serve"
     "cal.diy"
     "my-articles"
-    "telegram-bot"
+    # Temporarily paused on 2027-01-01; uncomment to start it at boot again.
+    # "telegram-bot"
     "claude-draw"
     "bank-app-parser"
     "music-upkeep"
