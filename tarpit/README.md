@@ -49,6 +49,7 @@ go build -o tarpit . && launchctl kickstart -k "gui/$(id -u)/me.chiq.tarpit"
 
 # off: trap paths answer 502 and nothing else changes
 launchctl bootout "gui/$(id -u)/me.chiq.tarpit"
+rm ~/Library/LaunchAgents/me.chiq.tarpit.plist   # or it is back at the next login
 ```
 
 Don't run `../reload` while the tests run on the Mac mini: it kills every Caddy

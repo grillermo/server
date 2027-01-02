@@ -2172,4 +2172,4 @@ pgrep -x caddy | wc -l                # 1
 wait
 ```
 
-**Rollback:** revert the "Send scanner paths…" commit and run `./reload`, then `launchctl bootout gui/$(id -u)/me.chiq.tarpit`. Revert the `./routes` commit too, or the next sync will write `import tarpit` again and fail validation.
+**Rollback:** revert three commits in this order (any other order conflicts in `Caddyfile`): "Say that a site must import the tarpit first", then "Send scanner paths on every public site to the tarpit", then "Have ./routes import the tarpit in generated blocks" (without that last one the next sync writes `import tarpit` again and fails validation). Then run `./reload`, `launchctl bootout gui/$(id -u)/me.chiq.tarpit` and `rm ~/Library/LaunchAgents/me.chiq.tarpit.plist` (left there, `RunAtLoad` starts it again at the next login).
