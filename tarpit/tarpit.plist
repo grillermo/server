@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keeps the tarpit running on the Mac mini (README.md here). Install:
+     cd ~/c/server/tarpit && go build -o tarpit .
+     ln -sf ~/c/server/tarpit/tarpit.plist ~/Library/LaunchAgents/me.chiq.tarpit.plist
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/me.chiq.tarpit.plist -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>me.chiq.tarpit</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/grillermo/c/server/tarpit/tarpit</string>
+		<string>-listen</string>
+		<string>127.0.0.1:8899</string>
+		<string>-stats-listen</string>
+		<string>127.0.0.1:8898</string>
+		<string>-max-conns</string>
+		<string>128</string>
+		<string>-max-per-ip</string>
+		<string>4</string>
+		<string>-rate</string>
+		<string>512</string>
+		<string>-max-duration</string>
+		<string>45s</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>GOMAXPROCS</key>
+		<string>1</string>
+		<key>GOMEMLIMIT</key>
+		<string>32MiB</string>
+	</dict>
+	<key>Nice</key>
+	<integer>10</integer>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/grillermo/c/server/logs/tarpit.err.log</string>
+</dict>
+</plist>
