@@ -165,7 +165,7 @@ class RoutesTest < Minitest::Test
   def test_create_with_caddy_writes_block_and_reloads
     run!("create", "sub.grillermo.com", "http://localhost:8081", "--caddy", "8080")
     assert_equal({ "service" => "http://localhost:8080", "caddy" => "http://localhost:8081" }, registry.tunnel("macmini").routes["sub.grillermo.com"])
-    assert_includes caddyfile, ":8080 {\n\treverse_proxy http://localhost:8081\n}\n# routes:end sub.grillermo.com\n"
+    assert_includes caddyfile, ":8080 {\n\timport tarpit\n\n\thandle {\n\t\treverse_proxy http://localhost:8081\n\t}\n}\n# routes:end sub.grillermo.com\n"
     assert_equal 1, @reloads
 
     run!("modify", "sub.grillermo.com", "8082")
@@ -176,6 +176,18 @@ class RoutesTest < Minitest::Test
     assert_equal ":3020 {\n\treverse_proxy localhost:3021\n}\n", caddyfile
     refute_includes hosts("mini"), "sub.grillermo.com"
     assert_nil record("sub.grillermo.com")
+  end
+
+  def test_sync_rewrites_a_block_from_an_older_template
+    run!("create", "sub.grillermo.com", "8081", "--caddy", "8080")
+    fresh = caddyfile
+    stale = fresh.sub("\timport tarpit\n\n\thandle {\n\t\treverse_proxy http://localhost:8081\n\t}\n", "\treverse_proxy http://localhost:8081\n")
+    refute_equal fresh, stale
+    File.write(ENV["ROUTES_CADDYFILE"], stale)
+    assert_includes run!("sync"), "~ caddy  :8080 -> http://localhost:8081  (sub.grillermo.com)"
+    assert_equal fresh, caddyfile
+    assert_equal 2, @reloads
+    assert_includes run!("sync"), "Everything already matches"
   end
 
   def test_caddy_only_on_the_caddy_tunnel
