@@ -4,8 +4,64 @@
 	grace_period 10s
 }
 
+# Sends the paths only scanners and hacking agents ask for to the tarpit
+# (./tarpit, loopback 8899), which drips made-up pages full of links to more of
+# them. Every public site imports it; ./routes adds it to the blocks it writes.
+# The LAN-only sites (:81 and the LAN doors) do not.
+#
+# The matcher is one expression on purpose: in a { } block, path and
+# path_regexp would both have to match. It is a handle, so it runs before each
+# site's catch-all handle, respond, reverse_proxy and file_server, whatever the
+# order they are written in. Paths the apps really use are never trapped.
+(tarpit) {
+	@tarpit `(
+		path('/sys-portal', '/sys-portal/*', '/wp-admin*', '/.env', '/.env.*', '/.git', '/.git/*', '/phpmyadmin*', '/backup.sql', '/actuator*')
+		|| path_regexp('(?i)[.](php|aspx|asp|jsp|cgi)$')
+	) && !path('/health', '/.well-known/*', '/vite/*', '/_next/*', '/assets/*', '/uploads/*', '/api/*', '/upload', '/upload/*', '/videos/*', '/manual-asset-auth')`
+	handle @tarpit {
+		# A trapped bot must not rotate the app's own access log away.
+		log_skip
+		# ">" sets it last, over the site's own Cache-Control: one that lets
+		# Cloudflare cache would hand bots these pages at full speed. And
+		# no-transform keeps encode from compressing the drip.
+		header >Cache-Control "no-store, no-cache, private, no-transform"
+		reverse_proxy 127.0.0.1:8899 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			transport http {
+				compression off
+				dial_timeout 1s
+				response_header_timeout 5s
+			}
+		}
+	}
+}
+
+# import tarpit_robots SITE_ROOT — a robots.txt for a static site that has no
+# file of its own; once SITE_ROOT/robots.txt exists, that one is served.
+# Polite crawlers stay out of the tarpit, nosy ones learn where it is.
+(tarpit_robots) {
+	@tarpit_robots {
+		path /robots.txt
+		not file {
+			root {args[0]}
+			try_files /robots.txt
+		}
+	}
+	handle @tarpit_robots {
+		respond <<ROBOTS
+			User-agent: *
+			Disallow: /sys-portal/
+
+			ROBOTS 200
+	}
+}
+
 # grillermo_com
 :80 {
+	import tarpit
+	import tarpit_robots /Users/grillermo/c/grillermo_com
+
 	# WebFinger for Tailscale custom OIDC: points hola@grillermo.com at the
 	# Pocket ID issuer (~/c/pocket-id, id.grillermo.com). Tailscale reads it
 	# only at signup or when switching identity providers.
@@ -23,6 +79,8 @@
 
 # Auto Email Classifier
 :3000 {
+	import tarpit
+
 	# 1. Serve static assets 
 	handle /Users/grillermo/c/auto-email-classifier/public/assets/* {
 		file_server
@@ -49,6 +107,8 @@
 
 # readitsoon
 :4000 {
+	import tarpit
+
 	# 1. Serve static assets 
 	handle /public/* {
 		root * /Users/grillermo/c/readitsoon
@@ -87,14 +147,7 @@
 
 # yosubee
 :3200 {
-	# 1. Define matcher for common scanner noise
-	@blocked {
-		path_regexp \.(php|aspx|asp|jsp|cgi)$
-		path /wp-admin* /wp-login.php /admin.php /config.php /xmlrpc.php
-	}
-
-	# 2. Drop the noise immediately with a 404
-	respond @blocked "Not Found" 404
+	import tarpit
 
 	handle /public/* {
 		root * /Users/grillermo/c/yosubee
@@ -140,6 +193,8 @@
 # "Download all" into thousands of Python requests. UPLOAD_TOKEN reaches Caddy via `caddy run --envfile
 # /Users/grillermo/c/patatatube/.env` (see homebrew.mxcl.caddy.plist).
 :3050 {
+	import tarpit
+
 	root * /Users/grillermo/c/patatatube
 
 	# Same contract as the app's /check-auth: Bearer header for the iOS app,
@@ -229,6 +284,8 @@
 
 # comunidad-antesis
 :4020 {
+	import tarpit
+
 	# Compress before the response leaves the box. Cloudflare fetches every
 	# uncached HTML page from here, and this host's uplink (~107 Mbit) is far
 	# narrower than its downlink, so origin egress is the scarce direction:
@@ -318,6 +375,8 @@
 # comunidad-antesis-staging — the Cloudflare tunnel for comunidad-antesis.chiq.me
 # points at :4025. One Puma slot (4026), no load balancing — see ./serve-staging.
 :4025 {
+	import tarpit
+
 	encode zstd gzip
 
 	# Same as :4020 — keep build output and internal pages private.
@@ -371,13 +430,9 @@
 # down and lb_try_duration retries a request that still reaches it. The app
 # reads the client IP from CF-Connecting-IP, which Caddy passes through as is.
 :4040 {
-	encode zstd gzip
+	import tarpit
 
-	@blocked {
-		path_regexp \.(php|aspx|asp|jsp|cgi)$
-		path /wp-admin* /wp-login.php /xmlrpc.php
-	}
-	respond @blocked "Not Found" 404
+	encode zstd gzip
 
 	# Dev/test builds and the build manifest never leave the box.
 	@private path /vite-dev/* /vite-test/* /vite/.vite/*
@@ -425,13 +480,9 @@
 # cal.diy — the Cloudflare tunnel for cal.grillermo.com points at :3020.
 # `next start` runs on :3021 (see ~/c/cal.diy/serve).
 :3020 {
-	encode zstd gzip
+	import tarpit
 
-	@blocked {
-		path_regexp \.(php|aspx|asp|jsp|cgi)$
-		path /wp-admin* /wp-login.php /xmlrpc.php
-	}
-	respond @blocked "Not Found" 404
+	encode zstd gzip
 
 	# Content-hashed JS/CSS/fonts from `next build`: serve straight from disk.
 	# A chunk missing on disk (e.g. mid-build) falls through to Next.
@@ -478,15 +529,12 @@
 # To restore it, uncomment the block below and run ./reload on the Mac mini.
 # routes.yml, DNS and the tunnel still have the host, so nothing else changes.
 #:4050 {
+#	import tarpit
+#	import tarpit_robots /Users/grillermo/c/ayuyo/webpage
+#
 #	encode zstd gzip
 #
 #	root * /Users/grillermo/c/ayuyo/webpage
-#
-#	@blocked {
-#		path_regexp \.(php|aspx|asp|jsp|cgi)$
-#		path /wp-admin* /wp-login.php /xmlrpc.php
-#	}
-#	respond @blocked "Not Found" 404
 #
 #	# Self-hosted Montserrat: the page claims it loads no external resources,
 #	# so these must never move to a CDN.
@@ -508,15 +556,12 @@
 # Static landing page for git-sync; sources live in ~/c/git-sync/webpage
 # (committed to the tool's own repo, no build step).
 :7070 {
+	import tarpit
+	import tarpit_robots /Users/grillermo/c/git-sync/webpage
+
 	encode zstd gzip
 
 	root * /Users/grillermo/c/git-sync/webpage
-
-	@blocked {
-		path_regexp \.(php|aspx|asp|jsp|cgi)$
-		path /wp-admin* /wp-login.php /xmlrpc.php
-	}
-	respond @blocked "Not Found" 404
 
 	# Screenshots and the logo never change without a new filename being
 	# pointless, so keep the cache short enough that an edit shows up.
@@ -538,12 +583,10 @@
 # engineering blog: Go app in ~/c/dev_grillermo_com on :7081 (tmux session
 # dev_grillermo_com); git-sync runs ./activate to rebuild and restart it.
 :7080 {
+	import tarpit
+
 	encode zstd gzip
 
-	@blocked {
-		path_regexp \.(php|aspx|asp|jsp|cgi)$
-		path /wp-admin* /wp-login.php /xmlrpc.php
-	}
 	# Images uploaded in the editor (blogllermo's /api/uploads), straight from
 	# disk. Their names carry a random suffix and never change: cache for good.
 	handle_path /uploads/* {
@@ -554,7 +597,6 @@
 	}
 
 	handle {
-		respond @blocked "Not Found" 404
 		reverse_proxy localhost:7081
 	}
 }
@@ -563,12 +605,10 @@
 # Node's :4321). Go app in ~/c/blog_grillermo_com on :4331 (tmux session
 # blog_grillermo_com, pane web); git-sync runs ./activate to rebuild and restart it.
 :4330 {
+	import tarpit
+
 	encode zstd gzip
 
-	@blocked {
-		path_regexp \.(php|aspx|asp|jsp|cgi)$
-		path /wp-admin* /wp-login.php /xmlrpc.php
-	}
 	# WordPress-era images (in git) and images uploaded in the editor, straight
 	# from disk. Neither ever changes under its name: cache for good.
 	handle_path /uploads/* {
@@ -579,13 +619,15 @@
 	}
 
 	handle {
-		respond @blocked "Not Found" 404
 		reverse_proxy localhost:4331
 	}
 }
 
 # elisa — "Elisa aprende música" (~/c/bbsharp, deployed with `make deploy`). bluey.chiq.me points at :8096.
 :8096 {
+	import tarpit
+	import tarpit_robots /Users/grillermo/c/elisa-www
+
 	root * /Users/grillermo/c/elisa-www
 	file_server
 	@html path / /index.html
@@ -594,6 +636,9 @@
 
 # insultos-argentinos — the Cloudflare tunnel for insultos-argentinos.grillermo.com points at :6640.
 :6640 {
+	import tarpit
+	import tarpit_robots /Users/grillermo/c/insultos-argentinos
+
 	root * /Users/grillermo/c/insultos-argentinos
 	@private path /.git/* /docs/* /test/* /bin/* /package.json
 	respond @private 404
@@ -605,9 +650,12 @@
 
 # patatata-smash — the Cloudflare tunnel for smash.chiq.me points at :6650.
 :6650 {
+	import tarpit
+	import tarpit_robots /Users/grillermo/c/patata-smash
+
 	root * /Users/grillermo/c/patata-smash
 	rewrite / /game.html
-	@private not path /game.html /1 /1/* /2 /2/*
+	@private not path /game.html /1 /1/* /2 /2/* /robots.txt
 	respond @private 404
 	file_server
 	header Cache-Control "no-cache"
@@ -621,6 +669,8 @@
 # and /health;
 # the rest of that repo is private and never served.
 :6660 {
+	import tarpit
+
 	encode zstd gzip
 	reverse_proxy localhost:6661
 }
@@ -685,13 +735,21 @@ http://100.113.180.3:4610 {
 # routes:begin daisolar-crm.grillermo.com
 # Generated by ./routes from routes.yml; change it there, not here.
 :3070 {
-	reverse_proxy http://localhost:3072
+	import tarpit
+
+	handle {
+		reverse_proxy http://localhost:3072
+	}
 }
 # routes:end daisolar-crm.grillermo.com
 
 # routes:begin daisolar-chat-relay.chiq.me
 # Generated by ./routes from routes.yml; change it there, not here.
 :4326 {
-	reverse_proxy http://localhost:4325
+	import tarpit
+
+	handle {
+		reverse_proxy http://localhost:4325
+	}
 }
 # routes:end daisolar-chat-relay.chiq.me
