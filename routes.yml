@@ -115,9 +115,6 @@ tunnels:
       ipad-send.chiq.me:
         service: http://localhost:7777
         app: ipad-send
-      staging.grillermo.com:
-        service: http://localhost:6633
-        app: none
       boton-de-panico.grillermo.com:
         service: http://localhost:4050
         app: ayuyo
