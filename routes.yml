@@ -225,9 +225,6 @@ tunnels:
       tts.chiq.me:
         service: http://localhost:8795
         app: server
-      claudio.chiq.me:
-        service: http://localhost:3040
-        app: claudio
       claudio-mcp.chiq.me:
         service: http://127.0.0.1:4620
         app: claudio
