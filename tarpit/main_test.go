@@ -159,6 +159,52 @@ func TestAnswersWithoutWaitingForTheBody(t *testing.T) {
 	}
 }
 
+func TestOptionsStarDoesNotWaitForTheBody(t *testing.T) {
+	_, url := start(t, testConfig(), time.Millisecond)
+	conn, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(3 * time.Second))
+	fmt.Fprint(conn, "OPTIONS * HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n")
+	answer, err := io.ReadAll(conn) // ends only when the server closes
+	if err != nil || !strings.HasPrefix(string(answer), "HTTP/1.1 200 OK") {
+		t.Fatalf("err %v, answer %.40q", err, answer)
+	}
+}
+
+func TestHeadBuildsNoPage(t *testing.T) {
+	pit := newTarpit(testConfig())
+	req := httptest.NewRequest("HEAD", "/actuator/env", nil)
+	var rec *httptest.ResponseRecorder
+	allocs := testing.AllocsPerRun(10, func() {
+		rec = httptest.NewRecorder()
+		pit.ServeHTTP(rec, req)
+	})
+	if got := rec.Header().Get("Content-Type"); got != jsonType {
+		t.Errorf("Content-Type %q, want %q", got, jsonType)
+	}
+	if allocs > 100 { // a whole page takes hundreds
+		t.Errorf("%v allocations", allocs)
+	}
+}
+
+func TestLongHostIsCut(t *testing.T) {
+	pit := newTarpit(testConfig())
+	pit.countHost(strings.Repeat("a", 5000))
+	if pit.hosts[strings.Repeat("a", 253)] != 1 {
+		t.Errorf("host kept whole")
+	}
+}
+
+func TestStatsServerTimesOut(t *testing.T) {
+	srv := newTarpit(testConfig()).statsServer()
+	if srv.ReadTimeout != 5*time.Second || srv.WriteTimeout != 5*time.Second {
+		t.Errorf("read %v, write %v; want 5s", srv.ReadTimeout, srv.WriteTimeout)
+	}
+}
+
 func TestHeadReturnsAtOnce(t *testing.T) {
 	pit, url := start(t, testConfig(), time.Minute)
 	res, err := http.Head(url + "/wp-login.php")

@@ -27,6 +27,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -59,7 +60,10 @@ func (c config) validate() error {
 	return nil
 }
 
-const maxTopHosts = 100
+const (
+	maxTopHosts = 100
+	maxHostLen  = 253 // the longest DNS name
+)
 
 type tarpit struct {
 	config
@@ -107,12 +111,14 @@ func (t *tarpit) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	t.trapped.Add(1)
 	t.countHost(r.Host)
 
+	if r.Method == http.MethodHead {
+		h.Set("Content-Type", contentType(r.URL.Path))
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	body, ctype := page(r.URL.Path, t.rate*int(t.maxDuration/time.Second))
 	h.Set("Content-Type", ctype)
 	w.WriteHeader(http.StatusOK)
-	if r.Method == http.MethodHead {
-		return
-	}
 	t.drip(w, r, body)
 }
 
@@ -145,6 +151,9 @@ func (t *tarpit) drip(w http.ResponseWriter, r *http.Request, body []byte) {
 
 // countHost keeps the map small: the Host header is whatever a client sends.
 func (t *tarpit) countHost(host string) {
+	if len(host) > maxHostLen {
+		host = strings.Clone(host[:maxHostLen]) // a slice would keep it all
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if _, known := t.hosts[host]; !known && len(t.hosts) >= maxTopHosts {
@@ -192,7 +201,16 @@ func (t *tarpit) server() *http.Server {
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      t.maxDuration + 10*time.Second,
 		MaxHeaderBytes:    8192,
+		// Otherwise net/http answers "OPTIONS *" itself, after waiting
+		// without limit for a body.
+		DisableGeneralOptionsHandler: true,
 	}
+}
+
+func (t *tarpit) statsServer() *http.Server {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /stats", t.serveStats)
+	return &http.Server{Addr: t.statsListen, Handler: mux, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second}
 }
 
 func main() {
@@ -213,10 +231,7 @@ func main() {
 	if err != nil {
 		log.Fatal("tarpit: ", err)
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /stats", t.serveStats)
-	statsServer := &http.Server{Addr: c.statsListen, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
-	go func() { log.Fatal("tarpit: ", statsServer.ListenAndServe()) }()
+	go func() { log.Fatal("tarpit: ", t.statsServer().ListenAndServe()) }()
 
 	log.Printf("tarpit on %s, stats on %s", c.listen, c.statsListen)
 	log.Fatal("tarpit: ", t.server().Serve(trap))
