@@ -5,8 +5,9 @@
 # builds it at boot). gpu-gate owns the public port 8790 and frees the GPU from
 # the others before a narration, so the server itself listens on loopback 8791.
 #
-# First time on a machine:
-#   uv venv -p 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+# First time on a machine (3.14, not 3.15: onnxruntime, which qwen-tts needs, has no
+# 3.15 wheels yet; uvx because an older uv, like 0.12.10, can't download 3.14.11):
+#   uvx uv@0.14.0 venv -p 3.14.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
 #   echo "TTS_AUTH_TOKEN=$(openssl rand -hex 24)" > .env
 set -euo pipefail
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
